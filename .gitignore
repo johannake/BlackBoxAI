@@ -1,0 +1,18 @@
+# Runtime security & governance data (never commit)
+local_vaults/
+hub_data/
+audit_logs/
+*.vectors.json
+release_*.json
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/

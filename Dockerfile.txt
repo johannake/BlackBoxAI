@@ -1,0 +1,59 @@
+# Auditable, Non-Root Container Image for Local Edge Plug-In & Black Box Collaboration Hub
+# ----------------------------------------------------------------------------------------
+# Build:
+#   docker build -t blackbox-edge-plugin:latest .
+#
+# Run Local Edge Plug-In (default — runs on-premise inside company firewall):
+#   docker run --rm -p 8502:8502 \
+#     -e BLACKBOX_HUB_URL=http://host.docker.internal:8765 \
+#     -e OLLAMA_URL=http://host.docker.internal:11434 \
+#     -v "${PWD}/local_vaults:/app/local_vaults" \
+#     blackbox-edge-plugin:latest
+#
+# Run Black Box Collaboration Hub (using the same image):
+#   docker run --rm -p 8501:8501 -p 8765:8765 \
+#     -e HUB_API_HOST=0.0.0.0 \
+#     -e OLLAMA_URL=http://host.docker.internal:11434 \
+#     -v "${PWD}/hub_data:/app/hub_data" \
+#     -v "${PWD}/audit_logs:/app/audit_logs" \
+#     blackbox-edge-plugin:latest \
+#     streamlit run blackbox_hub.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TOKENIZERS_PARALLELISM=false \
+    HF_HOME=/app/.cache/huggingface \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+WORKDIR /app
+
+# Create a dedicated unprivileged user (UID 10001)
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+# Install CPU-only PyTorch first to avoid multi-GB GPU libraries, then application requirements
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --no-cache-dir -r /app/requirements.txt
+
+# Copy application source files (read-only for runtime user)
+COPY --chmod=0444 edge_plugin.py /app/edge_plugin.py
+COPY --chmod=0444 blackbox_hub.py /app/blackbox_hub.py
+
+# Prepare runtime data and model cache directories owned by unprivileged user
+RUN mkdir -p /app/local_vaults /app/hub_data/inbox /app/hub_data/releases /app/audit_logs /app/.cache/huggingface \
+    && chown -R appuser:appgroup /app/local_vaults /app/hub_data /app/audit_logs /app/.cache
+
+USER appuser
+
+# Default port for Local Edge Plug-In (8501 & 8765 used when overridden to run Black Box Hub)
+EXPOSE 8502
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8502/_stcore/health', timeout=3)" || exit 1
+
+CMD ["streamlit", "run", "edge_plugin.py", "--server.address=0.0.0.0", "--server.port=8502", "--server.headless=true"]

@@ -2,7 +2,8 @@
 
 **A Zero-Raw-Data, 100% Local-AI Federated Platform for Confidential B2B R&D Synergy Discovery.**
 
-Black Box Collaboration Hub & Private Data Gateway enables two organizations—or separate business units within the same enterprise—to discover complementary R&D needs, capabilities, and technological synergies **without disclosing raw source documents, trade secrets, project names, or personal contacts**.
+Black Box Collaboration Hub & Private Data Gateway enables two organizations—or separate business units within the same enterprise—to discover complementary R&D needs, capabilities, and technological synergies **without disclosing raw source documents, trade secrets, project names, or personal contacts**. 
+There is also a html-document that works as a demo and shows main functions of the system.
 
 ## 🔒 Zero-Raw-Data Operating Principle
 

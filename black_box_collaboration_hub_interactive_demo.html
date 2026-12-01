@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Black Box Collaboration Hub & Private Data Gateway — Interactive Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: #F8FAFC;
+      color: #1E293B;
+    }
+    .mono-vec {
+      font-family: 'Consolas', 'Courier New', monospace;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       TOP DEMO PERSPECTIVE SWITCHER BAR
+  ========================================================= -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white border-b-2 border-[#065F46] shadow-md">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 px-2.5 py-1 rounded-full">
+          Interactive Browser Demo (100% Client-Side Simulation — No Backend Required)
+        </span>
+      </div>
+
+      <!-- Perspective Tabs -->
+      <div class="flex flex-wrap items-center gap-1.5" id="perspective-tabs">
+        <button onclick="switchPerspective('sandvik')" id="tab-sandvik"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer">
+          🔌 Private Data Gateway — Sandvik
+        </button>
+        <button onclick="switchPerspective('remedy')" id="tab-remedy"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer">
+          🔌 Private Data Gateway — Remedy
+        </button>
+        <button onclick="switchPerspective('hub')" id="tab-hub"
+          class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer">
+          🛡️ Black Box Collaboration Hub
+        </button>
+      </div>
+
+      <!-- Utility Actions -->
+      <div class="flex items-center gap-2">
+        <button onclick="quickLoadFullDemo()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shadow-sm"
+          title="Load both Sandvik & Remedy Option B packages into the Hub inbox">
+          ⚡ Quick-Load Full Demo
+        </button>
+        <button onclick="resetDemo()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-100 transition cursor-pointer">
+          ↺ Reset Demo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Toast Notification Banner -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md pointer-events-none"></div>
+
+  <!-- Main Two-Column App Shell -->
+  <div class="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row">
+    <!-- Left Sidebar -->
+    <aside id="app-sidebar"
+      class="w-full lg:w-80 shrink-0 bg-white border-b lg:border-b-0 lg:border-r-[3px] border-[#065F46] p-5 flex flex-col gap-4">
+    </aside>
+
+    <!-- Right Main Workspace -->
+    <main id="app-main-wrapper" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+      <div id="app-main"
+        class="max-w-[960px] mx-auto rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 transition-colors">
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       CLIENT-SIDE APPLICATION LOGIC
+  ========================================================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. SYNTHETIC DATASET & CONSTANTS
+    // ---------------------------------------------------------
+    const HUB_DEMO_PASSWORD = "demo123";
+    const MAX_QUERIES_PER_SESSION = 6;
+    const AUTH_MAX_FAILED = 5;
+
+    function createInitialCompanyData() {
+      return {
+        sandvik: {
+          company: "Sandvik",
+          user: "Alice Smith",
+          role: "Deal Approver",
+          step: 1,
+          strictVectorOnly: true,
+          dpSigma: 0.010,
+          hubAuthVerified: false,
+          hubAuthFailedAttempts: 0,
+          hubAuthLockedUntil: 0,
+          reviewConfirmed: false,
+          analyzed: false,
+          selectedVaultNodeId: "SANDVIK_NODE_001",
+          documents: [
+            {
+              node_id: "SANDVIK_NODE_001",
+              masked_label: "Sandvik Protected Initiative #1",
+              real_name: "Subterranean Perception & Dust-Resilient Computer Vision (KALLIO-CV)",
+              trl: "5",
+              start: "2026-12",
+              end: "2028-06",
+              contact: "Mikko Lehtonen, Lead Autonomy Architect (mikko.lehtonen@sandvik-demo.example)",
+              ipr: ["FI-2025-8812 Dust LiDAR Filtering"],
+              ipr_status: "Background IPR Declared",
+              source_file: "01_Sandvik_Memo_Subterranean_Vision_Synthetic_Data.txt",
+              raw_description: "INTERNAL R&D MEMORANDUM — TAMPERE UNDERGROUND AUTONOMY GROUP (CONFIDENTIAL). During Q3 trials at the Tampere underground test mine (6 km tunnel network at 35m depth), our autonomous loader perception stack suffered severe degradation from dense airborne rock dust, moisture, and extreme low-light conditions. We urgently need photorealistic synthetic sensor training data with physically accurate volumetric dust particles.",
+              default_abstract: "An autonomous industrial perception initiative seeking photorealistic synthetic sensor training environments with physically accurate airborne particulate and low-light simulation, while offering underground sensor telemetry benchmarks.",
+              sanitized_abstract: "An autonomous industrial perception initiative seeking photorealistic synthetic sensor training environments with physically accurate airborne particulate and low-light simulation, while offering underground sensor telemetry benchmarks.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: true,
+              has_offers: true,
+              keywords: ["dust", "underground", "vision", "perception", "synthetic", "volumetric", "low-light", "lidar", "autonomous", "sensor"]
+            },
+            {
+              node_id: "SANDVIK_NODE_002",
+              masked_label: "Sandvik Protected Initiative #2",
+              real_name: "Next-Gen Multi-Machine 3D Teleoperation Cockpit (TELE-3D)",
+              trl: "4",
+              start: "2027-01",
+              end: "2028-09",
+              contact: "Laura Korhonen, Principal HMI Engineer (laura.korhonen@sandvik-demo.example)",
+              ipr: [],
+              ipr_status: "None declared",
+              source_file: "02_Sandvik_TELE3D_Cockpit_Spec.txt",
+              raw_description: "CONFIDENTIAL HMI ROADMAP — Developing a multi-machine remote teleoperation station enabling one operator to supervise three underground drill rigs simultaneously. Requires ultra-low-latency 3D spatial awareness rendering pipelines (<16ms frame latency) and multi-camera fusion.",
+              default_abstract: "A human-machine interface R&D effort developing low-latency 3D spatial awareness cockpits for remote heavy machinery control, seeking real-time rendering pipelines and offering ergonomic operator validation datasets.",
+              sanitized_abstract: "A human-machine interface R&D effort developing low-latency 3D spatial awareness cockpits for remote heavy machinery control, seeking real-time rendering pipelines and offering ergonomic operator validation datasets.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: true,
+              has_offers: true,
+              keywords: ["3d", "teleoperation", "cockpit", "rendering", "low-latency", "viewport", "remote", "hmi", "operator"]
+            },
+            {
+              node_id: "SANDVIK_NODE_003",
+              masked_label: "Sandvik Protected Initiative #3",
+              real_name: "Mine-Wide Physics Digital Twin for Autonomous Fleet Simulation (TWIN-SIM)",
+              trl: "6",
+              start: "2027-03",
+              end: "2028-10",
+              contact: "Jari Mäkinen, Head of Fleet Simulation (jari.makinen@sandvik-demo.example)",
+              ipr: ["Background IPR Declared (Fleet Kinematics)"],
+              ipr_status: "Background IPR Declared",
+              source_file: "03_Sandvik_TWIN_SIM_Fleet_Digital_Twin.json",
+              raw_description: "CONFIDENTIAL FLEET SIMULATION — Building a mine-wide physics digital twin for validating autonomous haulage and loader fleet coordination across deformable haul roads. Seeking high-performance real-time 3D rigid-body and terrain physics engines while offering industrial kinematics models and validation scenarios.",
+              default_abstract: "A large-scale physics digital twin initiative for validating autonomous underground fleet coordination, seeking high-performance real-time 3D rigid-body and terrain physics engines while offering industrial kinematics models and validation scenarios.",
+              sanitized_abstract: "A large-scale physics digital twin initiative for validating autonomous underground fleet coordination, seeking high-performance real-time 3D rigid-body and terrain physics engines while offering industrial kinematics models and validation scenarios.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: true,
+              has_offers: true,
+              keywords: ["physics", "digital twin", "fleet", "simulation", "rigid-body", "terrain", "kinematics", "autonomous", "3d"]
+            }
+          ]
+        },
+        remedy: {
+          company: "Remedy",
+          user: "Matti Virtanen",
+          role: "Deal Approver",
+          step: 1,
+          strictVectorOnly: true,
+          dpSigma: 0.010,
+          hubAuthVerified: false,
+          hubAuthFailedAttempts: 0,
+          hubAuthLockedUntil: 0,
+          reviewConfirmed: false,
+          analyzed: false,
+          selectedVaultNodeId: "REMEDY_NODE_001",
+          documents: [
+            {
+              node_id: "REMEDY_NODE_001",
+              masked_label: "Remedy Protected Initiative #1",
+              real_name: "Volumetric Particulate & Procedural Underground Lighting Engine (NORTH-VOL)",
+              trl: "7",
+              start: "2026-10",
+              end: "2028-04",
+              contact: "Sanna Koskinen, Rendering Tech Director (sanna.koskinen@remedy-demo.example)",
+              ipr: ["Background IPR Declared (Volumetric Shaders)"],
+              ipr_status: "Background IPR Declared",
+              source_file: "01_Remedy_NORTH_VOL_Shaders.txt",
+              raw_description: "INTERNAL ENGINE TECH — Real-time physically based volumetric dust, smoke, and extreme low-light procedural cavern rendering built on our proprietary graphics pipeline. Exploring industrial synthetic vision training partnerships beyond gaming.",
+              default_abstract: "A real-time 3D graphics technology offering physically based volumetric dust, smoke, and extreme low-light procedural environment generation suitable for synthetic vision datasets, seeking industrial validation partners.",
+              sanitized_abstract: "A real-time 3D graphics technology offering physically based volumetric dust, smoke, and extreme low-light procedural environment generation suitable for synthetic vision datasets, seeking industrial validation partners.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: true,
+              has_offers: true,
+              keywords: ["volumetric", "dust", "lighting", "procedural", "underground", "synthetic", "vision", "3d", "graphics"]
+            },
+            {
+              node_id: "REMEDY_NODE_002",
+              masked_label: "Remedy Protected Initiative #2",
+              real_name: "High-Throughput Real-Time Interactive 3D Viewport Pipeline (VIEW-RT)",
+              trl: "6",
+              start: "2027-02",
+              end: "2028-12",
+              contact: "Olli Salonen, Principal Graphics Architect (olli.salonen@remedy-demo.example)",
+              ipr: [],
+              ipr_status: "None declared",
+              source_file: "02_Remedy_VIEW_RT_Pipeline.txt",
+              raw_description: "INTERNAL VISUALIZATION PIPELINE — Sub-16ms multi-camera real-time 3D viewport streaming architecture designed for interactive remote operations, virtual production, and operator training simulations.",
+              default_abstract: "A real-time rendering and visualization architecture offering sub-16ms interactive 3D multi-camera viewports for remote operations and training simulations.",
+              sanitized_abstract: "A real-time rendering and visualization architecture offering sub-16ms interactive 3D multi-camera viewports for remote operations and training simulations.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: false,
+              has_offers: true,
+              keywords: ["rendering", "3d", "viewport", "sub-16ms", "low-latency", "remote", "multi-camera", "visualization"]
+            },
+            {
+              node_id: "REMEDY_NODE_003",
+              masked_label: "Remedy Protected Initiative #3",
+              real_name: "Real-Time Rigid-Body & Deformable Terrain Physics Engine (NORTH-PHYS)",
+              trl: "7",
+              start: "2027-01",
+              end: "2028-11",
+              contact: "Katri Nieminen, Lead Physics Engineer (katri.nieminen@remedy-demo.example)",
+              ipr: ["Background IPR Declared (Physics Solver)"],
+              ipr_status: "Background IPR Declared",
+              source_file: "03_Remedy_NORTH_PHYS_Engine.json",
+              raw_description: "INTERNAL PHYSICS CORE — High-performance real-time 3D rigid-body and deformable terrain physics solver capable of simulating complex multi-vehicle mechanical interactions. Seeking industrial digital twin use cases and real-world kinematics benchmarks.",
+              default_abstract: "A high-performance real-time 3D physics simulation engine capable of modeling complex mechanical interactions and deformable environments, seeking industrial digital twin use cases and real-world kinematics benchmarks.",
+              sanitized_abstract: "A high-performance real-time 3D physics simulation engine capable of modeling complex mechanical interactions and deformable environments, seeking industrial digital twin use cases and real-world kinematics benchmarks.",
+              approved_snapshot: null,
+              include_in_export: true,
+              has_needs: true,
+              has_offers: true,
+              keywords: ["physics", "rigid-body", "terrain", "3d", "simulation", "digital twin", "kinematics", "deformable"]
+            }
+          ]
+        }
+      };
+    }
+
+    // Pre-tuned realistic synergy profiles for the core Sandvik <-> Remedy pairs
+    const PAIR_PROFILES = {
+      "SANDVIK_NODE_003__REMEDY_NODE_003": {
+        c_score: 0.78, a_needs_b: 0.822, b_needs_a: 0.685, ce_prob: 0.84,
+        themes: ["Digital Twins & Simulation", "Software & Cloud Platforms", "AI, Machine Learning & Analytics"],
+        whySummary: "This collaboration matches Sandvik's Mine-Wide Physics Digital Twin for Autonomous Fleet Simulation (TWIN-SIM) with Remedy's real-time 3D rigid-body and deformable terrain physics engine. Sandvik needs a high-performance physics solver for autonomous fleet validation, while Remedy seeks industrial digital twin use cases and real-world kinematics benchmarks. Both initiatives sit at peer maturity (TRL 6 vs. TRL 7), making an initial technical scoping call around interface benchmarks and haulage terrain scenarios immediately actionable."
+      },
+      "SANDVIK_NODE_001__REMEDY_NODE_001": {
+        c_score: 0.74, a_needs_b: 0.794, b_needs_a: 0.612, ce_prob: 0.81,
+        themes: ["AI, Machine Learning & Analytics", "Digital Twins & Simulation", "Autonomous Systems & Robotics"],
+        whySummary: "Sandvik's Subterranean Perception & Dust-Resilient Computer Vision (KALLIO-CV) requires photorealistic synthetic sensor training data with physically accurate airborne dust and low-light conditions, directly aligning with Remedy's volumetric particulate and procedural underground lighting engine. Complementary maturity (TRL 5 vs. TRL 7) allows Sandvik's R&D perception team to validate directly against Remedy's production-proven graphics shaders."
+      },
+      "SANDVIK_NODE_002__REMEDY_NODE_002": {
+        c_score: 0.69, a_needs_b: 0.735, b_needs_a: 0.0, ce_prob: 0.76,
+        themes: ["Digital Twins & Simulation", "Industrial Automation & Control", "Software & Cloud Platforms"],
+        whySummary: "Sandvik's Next-Gen Multi-Machine 3D Teleoperation Cockpit (TELE-3D) seeks sub-16ms real-time 3D rendering pipelines, which matches Remedy's interactive multi-camera 3D viewport architecture. Complementary readiness (TRL 4 vs. TRL 6) enables rapid prototyping of low-latency operator spatial awareness."
+      }
+    };
+
+    // ---------------------------------------------------------
+    // 2. APPLICATION STATE
+    // ---------------------------------------------------------
+    let state = {};
+
+    function initState() {
+      const companies = createInitialCompanyData();
+      state = {
+        perspective: "sandvik", // 'sandvik' | 'remedy' | 'hub'
+        gateways: companies,
+        hub: {
+          user: "Alice Smith",
+          perspectiveCompany: "Sandvik",
+          partnerCompany: "Remedy",
+          role: "Deal Approver",
+          mode: "mode1", // 'mode1' | 'mode2' | 'mode3' | 'audit'
+          searchStrategy: "auto", // 'auto' | 'manual'
+          manualQuery: "",
+          simThreshold: 0.30,
+          compThreshold: 0.30,
+          deepThreshold: 0.30,
+          deepQueryCount: 0,
+          matrixManualQueryCount: 0,
+          inbox: {
+            sandvik: null,
+            remedy: null
+          },
+          releasedContacts: {}, // node_id -> { company_name, node_id, real_name, contact, ipr, released_at }
+          analysisResults: null,
+          approvals: {}, // match_uid -> boolean
+          actionPlans: {}, // match_uid -> markdown string
+          eraseSelectedNodes: new Set(),
+          confirmEraseAll: false
+        },
+        auditLogs: [
+          {
+            timestamp: nowTimestamp(),
+            role: "Deal Approver (Alice Smith)",
+            action: "USER_SIGNED_IN",
+            target: "Perspective: Sandvik (Hub password configured)",
+            status: "ALLOWED"
+          },
+          {
+            timestamp: nowTimestamp(),
+            role: "Deal Approver (Alice Smith)",
+            action: "PARTNER_SELECTED",
+            target: "Sandvik <-> Remedy (Pre-Approved)",
+            status: "ALLOWED"
+          }
+        ]
+      };
+    }
+
+    // ---------------------------------------------------------
+    // 3. HELPERS (SECURITY, FORMATTING, DOWNLOADS, VECTORS)
+    // ---------------------------------------------------------
+    function nowTimestamp() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function addAuditLog(role, action, target, status = "ALLOWED") {
+      state.auditLogs.push({
+        timestamp: nowTimestamp(),
+        role,
+        action,
+        target,
+        status
+      });
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const colors = {
+        success: "bg-emerald-50 border-emerald-500 text-emerald-900",
+        warning: "bg-amber-50 border-amber-500 text-amber-900",
+        error: "bg-red-50 border-red-600 text-red-900",
+        info: "bg-blue-50 border-blue-500 text-blue-900"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto border-l-4 rounded-lg px-4 py-3 shadow-lg text-sm font-medium transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = escapeHtml(message);
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function downloadFile(filename, content, mimeType = "application/json") {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // Deterministic 384-dim vector preview perturbed by DP sigma
+    function getVectorPreview(seedStr, sigma) {
+      let hash = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash ^= seedStr.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const vals = [];
+      for (let i = 0; i < 8; i++) {
+        hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+        const base = ((hash % 2000) / 10000) - 0.1; // approx [-0.1, 0.1]
+        const noise = sigma > 0 ? Math.sin(i * 17.3 + sigma * 913) * sigma * 0.85 : 0;
+        vals.push((base + noise).toFixed(4));
+      }
+      return `[${vals.slice(0, 5).join(", ")}, ... (384-dim) ..., ${vals.slice(5).join(", ")}]`;
+    }
+
+    function calculateTimelineOverlap(sA, eA, sB, eB) {
+      if (!sA || !eA || !sB || !eB) return null;
+      const toMonths = ym => {
+        const [y, m] = ym.split("-").map(Number);
+        return y * 12 + m;
+      };
+      const start = Math.max(toMonths(sA), toMonths(sB));
+      const end = Math.min(toMonths(eA), toMonths(eB));
+      if (start > end) return null;
+      const fmt = total => {
+        const y = Math.floor((total - 1) / 12);
+        const m = ((total - 1) % 12) + 1;
+        return `${y}-${String(m).padStart(2, "0")}`;
+      };
+      return `${fmt(start)} to ${fmt(end)} (${end - start + 1} months)`;
+    }
+
+    function interpretTrl(trlA, trlB) {
+      const a = parseFloat(trlA), b = parseFloat(trlB);
+      if (isNaN(a) || isNaN(b)) return null;
+      const diff = Math.abs(a - b);
+      if (diff <= 1) return "Peer maturity — strong fit for joint co-development";
+      if (diff <= 3) return "Complementary maturity — R&D meets validation/piloting";
+      return "Bridge opportunity — early research meets deployment partner";
+    }
+
+    // ---------------------------------------------------------
+    // 4. TOP BAR ACTIONS
+    // ---------------------------------------------------------
+    function switchPerspective(target) {
+      state.perspective = target;
+      render();
+    }
+
+    function quickLoadFullDemo() {
+      initState();
+      // Configure both Sandvik & Remedy with Option B verified abstracts and push to Hub
+      ["sandvik", "remedy"].forEach(key => {
+        const gw = state.gateways[key];
+        gw.strictVectorOnly = false;
+        gw.analyzed = true;
+        gw.hubAuthVerified = true;
+        gw.reviewConfirmed = true;
+        gw.step = 3;
+        gw.documents.forEach(doc => {
+          doc.include_in_export = true;
+          doc.approved_snapshot = doc.sanitized_abstract.trim();
+        });
+        pushPackageToHub(key, true);
+      });
+      state.perspective = "hub";
+      state.hub.mode = "mode2";
+      runHubAnalysis(false);
+      showToast("⚡ Quick-Loaded Sandvik & Remedy Option B packages and ran Mode 2 Deep Discovery!", "success");
+      render();
+    }
+
+    function resetDemo() {
+      initState();
+      showToast("↺ Demo reset to initial clean state.", "info");
+      render();
+    }
+
+    // ---------------------------------------------------------
+    // 5. PRIVATE DATA GATEWAY ACTIONS
+    // ---------------------------------------------------------
+    function gwSetRole(key, role) {
+      state.gateways[key].role = role;
+      render();
+    }
+
+    function gwToggleStrict(key, checked) {
+      const gw = state.gateways[key];
+      const wasStrict = gw.strictVectorOnly;
+      gw.strictVectorOnly = checked;
+      if (wasStrict && !checked) {
+        // Security guardrail: uncheck all nodes by default when disabling Strict Vector-Only
+        gw.documents.forEach(d => {
+          d.include_in_export = false;
+          d.approved_snapshot = null;
+        });
+        gw.reviewConfirmed = false;
+        showToast("⚠️ Strict Vector-Only disabled: all nodes unchecked by default for explicit human review.", "warning");
+      } else if (!wasStrict && checked) {
+        gw.documents.forEach(d => { d.include_in_export = true; });
+      }
+      render();
+    }
+
+    function gwSetDpSigma(key, val) {
+      state.gateways[key].dpSigma = parseFloat(val);
+      render();
+    }
+
+    function gwSetStep(key, stepNum) {
+      state.gateways[key].step = stepNum;
+      render();
+    }
+
+    function gwUploadLocalFile(key, inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const gw = state.gateways[key];
+      const reader = new FileReader();
+      reader.onload = e => {
+        const text = String(e.target.result || "");
+        const idx = gw.documents.length + 1;
+        const prefix = gw.company.toUpperCase().slice(0, 8);
+        const nodeId = `${prefix}_NODE_${String(idx).padStart(3, "0")}`;
+        let name = file.name.replace(/\.(txt|json)$/i, "");
+        let desc = text.slice(0, 320);
+        let trl = "5";
+        let contact = `${gw.user} (${gw.company.toLowerCase()}@demo.example)`;
+        if (file.name.toLowerCase().endsWith(".json")) {
+          try {
+            const parsed = JSON.parse(text);
+            const item = Array.isArray(parsed) ? parsed[0] : (parsed.projects ? parsed.projects[0] : parsed);
+            if (item && typeof item === "object") {
+              name = item.name || name;
+              desc = item.description || desc;
+              trl = String(item.trl || "5");
+              contact = item.contact || contact;
+            }
+          } catch (_) {}
+        }
+        const words = desc.toLowerCase().match(/[a-z0-9]{4,}/g) || ["innovation", "simulation"];
+        gw.documents.push({
+          node_id: nodeId,
+          masked_label: `${gw.company} Protected Initiative #${idx}`,
+          real_name: name,
+          trl,
+          start: "2027-01",
+          end: "2028-06",
+          contact,
+          ipr: ["Custom Uploaded Document"],
+          ipr_status: "Background IPR Declared",
+          source_file: file.name,
+          raw_description: desc,
+          default_abstract: `Confidential R&D initiative uploaded locally (${file.name.replace(/\.[^.]+$/, "")}) seeking external technical collaboration and offering domain validation capabilities.`,
+          sanitized_abstract: `Confidential R&D initiative uploaded locally (${file.name.replace(/\.[^.]+$/, "")}) seeking external technical collaboration and offering domain validation capabilities.`,
+          approved_snapshot: null,
+          include_in_export: gw.strictVectorOnly,
+          has_needs: true,
+          has_offers: true,
+          keywords: [...new Set(words.slice(0, 12))]
+        });
+        showToast(`📄 Added local file "${file.name}" as ${nodeId} (processed strictly in browser memory).`, "success");
+        render();
+      };
+      reader.readAsText(file);
+    }
+
+    function gwRunAnalysis(key) {
+      const gw = state.gateways[key];
+      gw.analyzed = true;
+      gw.reviewConfirmed = false;
+      gw.documents.forEach(d => {
+        d.include_in_export = gw.strictVectorOnly;
+        d.approved_snapshot = null;
+      });
+      gw.step = 2;
+      showToast(`✅ Analyzed & vectorized ${gw.documents.length} project(s) locally! Vault updated.`, "success");
+      render();
+    }
+
+    function gwToggleNodeInclude(key, nodeId, checked) {
+      const doc = state.gateways[key].documents.find(d => d.node_id === nodeId);
+      if (doc) doc.include_in_export = checked;
+      render();
+    }
+
+    function gwEditAbstract(key, nodeId, newVal) {
+      const doc = state.gateways[key].documents.find(d => d.node_id === nodeId);
+      if (!doc) return;
+      doc.sanitized_abstract = newVal;
+      // Editing text automatically invalidates green verification!
+      if (doc.approved_snapshot && doc.approved_snapshot !== newVal.trim()) {
+        doc.approved_snapshot = null;
+        render();
+      }
+    }
+
+    function gwConfirmAbstract(key, nodeId) {
+      const doc = state.gateways[key].documents.find(d => d.node_id === nodeId);
+      if (!doc || !doc.sanitized_abstract.trim()) return;
+      doc.approved_snapshot = doc.sanitized_abstract.trim();
+      render();
+    }
+
+    function gwUnlockAbstract(key, nodeId) {
+      const doc = state.gateways[key].documents.find(d => d.node_id === nodeId);
+      if (!doc) return;
+      doc.approved_snapshot = null;
+      render();
+    }
+
+    function gwRegenerateAbstract(key, nodeId) {
+      const doc = state.gateways[key].documents.find(d => d.node_id === nodeId);
+      if (!doc) return;
+      doc.sanitized_abstract = doc.default_abstract;
+      doc.approved_snapshot = null;
+      showToast(`🤖 Regenerated locally scrubbed abstract for ${nodeId} (qwen2.5:3b). Re-confirmation required.`, "info");
+      render();
+    }
+
+    function gwVerifyHubAuth(key) {
+      const gw = state.gateways[key];
+      const now = Date.now();
+      if (gw.hubAuthLockedUntil > now) {
+        const rem = Math.ceil((gw.hubAuthLockedUntil - now) / 1000);
+        showToast(`🚨 Locked out for ${rem}s due to repeated failed attempts.`, "error");
+        render();
+        return;
+      }
+      const pwInput = document.getElementById(`hub-pw-${key}`);
+      const candidate = pwInput ? pwInput.value : "";
+      if (candidate === HUB_DEMO_PASSWORD) {
+        gw.hubAuthVerified = true;
+        gw.hubAuthFailedAttempts = 0;
+        addAuditLog(`Private Data Gateway (${gw.role})`, "PLUGIN_HUB_AUTH_SUCCESS", `${gw.user} @ ${gw.company}`, "AUTHORIZED");
+        showToast(`🔓 Authenticated to Black Box Hub as ${gw.user}!`, "success");
+      } else {
+        gw.hubAuthFailedAttempts += 1;
+        if (gw.hubAuthFailedAttempts >= AUTH_MAX_FAILED) {
+          gw.hubAuthFailedAttempts = 0;
+          gw.hubAuthLockedUntil = now + 60000;
+          addAuditLog(`Private Data Gateway (${gw.role})`, "AUTH_BRUTEFORCE_LOCKOUT", `${gw.user} @ ${gw.company} (locked 60s)`, "BLOCKED");
+          showToast("🚨 Too many failed attempts! Scoped brute-force lockout activated for 60s.", "error");
+        } else {
+          const left = AUTH_MAX_FAILED - gw.hubAuthFailedAttempts;
+          addAuditLog(`Private Data Gateway (${gw.role})`, "PLUGIN_HUB_AUTH_FAILED", `${gw.user} @ ${gw.company}`, "BLOCKED");
+          showToast(`🚨 Invalid Hub password (hint: demo123). ${left} attempt(s) remaining.`, "error");
+        }
+      }
+      render();
+    }
+
+    function gwLockHubAuth(key) {
+      state.gateways[key].hubAuthVerified = false;
+      render();
+    }
+
+    function gwToggleReviewConfirm(key, checked) {
+      state.gateways[key].reviewConfirmed = checked;
+      render();
+    }
+
+    function buildVectorPackage(key) {
+      const gw = state.gateways[key];
+      const selectedNodes = gw.documents.filter(d => d.include_in_export);
+      return {
+        schema: "blackbox_edge_plugin_v2",
+        generated_at: nowTimestamp(),
+        company_name: gw.company,
+        raw_text_included: false,
+        contacts_included: false,
+        strict_vector_only: gw.strictVectorOnly,
+        text_abstracts_included: !gw.strictVectorOnly,
+        embedding_model: "all-MiniLM-L6-v2",
+        sanitizer_model: gw.strictVectorOnly ? "NONE (Strict Vector-Only)" : "qwen2.5:3b",
+        dp_noise_sigma: gw.dpSigma,
+        vector_nodes: selectedNodes.map(d => {
+          const entry = {
+            node_id: d.node_id,
+            masked_label: d.masked_label,
+            trl: d.trl,
+            ipr_status: d.ipr_status,
+            start: d.start,
+            end: d.end,
+            has_needs: d.has_needs,
+            has_offers: d.has_offers,
+            vector_preview: getVectorPreview(d.node_id, gw.dpSigma),
+            keywords: d.keywords
+          };
+          if (!gw.strictVectorOnly) {
+            entry.sanitized_abstract = d.sanitized_abstract.trim();
+          }
+          return entry;
+        })
+      };
+    }
+
+    function pushPackageToHub(key, silent = false) {
+      const gw = state.gateways[key];
+      const pkg = buildVectorPackage(key);
+      state.hub.inbox[key] = pkg;
+      addAuditLog(
+        `Private Data Gateway (${gw.role})`,
+        "VECTOR_PACKAGE_INGESTED",
+        `${gw.company} (${pkg.vector_nodes.length} node(s), ${pkg.strict_vector_only ? "Strict Vector-Only" : "Option B"}) via ${gw.user}`,
+        "ALLOWED"
+      );
+      if (!silent) {
+        gw.step = 3;
+        showToast(`🚀 Pushed ${gw.company} (${pkg.vector_nodes.length} node(s)) to Black Box Hub! Moved to Step 3.`, "success");
+        render();
+      }
+    }
+
+    function downloadVectorPackage(key) {
+      const gw = state.gateways[key];
+      const pkg = buildVectorPackage(key);
+      const fname = `${gw.company.toLowerCase()}.vectors.json`;
+      downloadFile(fname, JSON.stringify(pkg, null, 2), "application/json");
+      gw.step = 3;
+      showToast(`💾 Downloaded ${fname} for offline transfer.`, "success");
+      render();
+    }
+
+    function gwSelectVaultNode(key, nodeId) {
+      state.gateways[key].selectedVaultNodeId = nodeId;
+      render();
+    }
+
+    function gwReleaseContact(key) {
+      const gw = state.gateways[key];
+      if (gw.role !== "Deal Approver") return;
+      const doc = gw.documents.find(d => d.node_id === gw.selectedVaultNodeId);
+      if (!doc) return;
+      const payload = {
+        schema: "blackbox_contact_release_v1",
+        released_at: nowTimestamp(),
+        company_name: gw.company,
+        node_id: doc.node_id,
+        real_name: doc.real_name,
+        contact: doc.contact,
+        ipr: doc.ipr
+      };
+      state.hub.releasedContacts[doc.node_id] = payload;
+      addAuditLog(`Private Data Gateway (${gw.role})`, "PLUGIN_CONTACT_RELEASED", `${doc.node_id} (${gw.company}) via ${gw.user}`, "AUTHORIZED");
+      showToast(`🔓 Released contact for ${doc.node_id} to Black Box Hub!`, "success");
+      render();
+    }
+
+    function gwDownloadReleaseKey(key) {
+      const gw = state.gateways[key];
+      const doc = gw.documents.find(d => d.node_id === gw.selectedVaultNodeId);
+      if (!doc) return;
+      const payload = {
+        schema: "blackbox_contact_release_v1",
+        released_at: nowTimestamp(),
+        company_name: gw.company,
+        node_id: doc.node_id,
+        real_name: doc.real_name,
+        contact: doc.contact,
+        ipr: doc.ipr
+      };
+      downloadFile(`release_${doc.node_id}.json`, JSON.stringify(payload, null, 2), "application/json");
+      showToast(`📥 Downloaded release_${doc.node_id}.json.`, "info");
+    }
+
+    // ---------------------------------------------------------
+    // 6. BLACK BOX HUB ACTIONS & MATCHING ENGINE
+    // ---------------------------------------------------------
+    function hubSetRole(role) {
+      state.hub.role = role;
+      if (role === "Compliance Auditor") {
+        state.hub.mode = "audit";
+      } else if (state.hub.mode === "audit") {
+        state.hub.mode = "mode1";
+      }
+      render();
+    }
+
+    function hubSetMode(mode) {
+      state.hub.mode = mode;
+      render();
+    }
+
+    function hubSetStrategy(strat) {
+      state.hub.searchStrategy = strat;
+      render();
+    }
+
+    function computeDynamicScore(keywordsA, keywordsB) {
+      const setA = new Set(keywordsA || []);
+      const setB = new Set(keywordsB || []);
+      let inter = 0;
+      setA.forEach(w => { if (setB.has(w)) inter++; });
+      const union = Math.max(1, setA.size + setB.size - inter);
+      return Math.min(0.86, 0.22 + (inter / union) * 0.78);
+    }
+
+    function runHubAnalysis(showFeedback = true) {
+      const hub = state.hub;
+      const pkgA = hub.inbox.sandvik;
+      const pkgB = hub.inbox.remedy;
+      const isManual = hub.searchStrategy === "manual";
+      const isMode2 = hub.mode === "mode2";
+
+      if (!isManual && !pkgA) {
+        showToast("Please push Sandvik's vector package from the Gateway first (or click ⚡ Quick-Load Full Demo).", "warning");
+        return;
+      }
+      if (!pkgB) {
+        showToast("Please push Remedy's vector package from the Gateway first (or click ⚡ Quick-Load Full Demo).", "warning");
+        return;
+      }
+
+      // Anti-Inference 6-word guardrail for manual queries
+      if (isManual) {
+        const words = hub.manualQuery.trim().split(/\s+/).filter(Boolean);
+        if (words.length < 6) {
+          addAuditLog(hub.role, "ANTI_FISHING_BLOCK", `Short query (${words.length} words)`, "BLOCKED");
+          showToast("🚨 Anti-Inference Guardrail Triggered: Query must be at least 6 words to prevent blind probing. Event logged.", "error");
+          render();
+          return;
+        }
+        if (!isMode2 && hub.matrixManualQueryCount >= MAX_QUERIES_PER_SESSION) {
+          addAuditLog(hub.role, "MATRIX_MANUAL_QUERY_LIMIT_BLOCK", "Session cap reached (6)", "BLOCKED");
+          showToast("🔒 Manual search session limit (6 queries) reached.", "error");
+          render();
+          return;
+        }
+      }
+
+      // Mode 2 requires sanitized abstracts in BOTH packages
+      if (isMode2) {
+        if (hub.deepQueryCount >= MAX_QUERIES_PER_SESSION) {
+          showToast("🔒 Deep Discovery session limit (6 queries) reached.", "error");
+          return;
+        }
+        const aHasAbs = isManual || (pkgA && !pkgA.strict_vector_only);
+        const bHasAbs = pkgB && !pkgB.strict_vector_only;
+        if (!aHasAbs || !bHasAbs) {
+          showToast("🔒 Strict Vector-Only package detected! Use Mode 1 (Synergy Matcher), or export Option B abstracts from both Gateways.", "warning");
+          return;
+        }
+        hub.deepQueryCount += 1;
+        addAuditLog(`${hub.role} (${hub.user})`, "DEEP_SANITIZED_AI_QUERY", `Sandvik vs Remedy (model=qwen2.5:3b)`, "ALLOWED");
+      } else {
+        if (isManual) hub.matrixManualQueryCount += 1;
+        addAuditLog(`${hub.role} (${hub.user})`, isManual ? "MATRIX_MANUAL_QUERY" : "MATRIX_VECTOR_QUERY", `Sandvik vs Remedy`, "ALLOWED");
+      }
+
+      // Resolve own real project names locally from Sandvik's vault
+      const ownVaultMap = {};
+      state.gateways.sandvik.documents.forEach(d => { ownVaultMap[d.node_id] = d.real_name; });
+
+      const sourceNodes = isManual
+        ? [{
+            node_id: "MANUAL_QUERY",
+            masked_label: "Manual Search Query",
+            trl: "N/A",
+            ipr_status: "N/A",
+            start: "",
+            end: "",
+            has_needs: true,
+            has_offers: false,
+            sanitized_abstract: hub.manualQuery.trim(),
+            vector_preview: getVectorPreview(hub.manualQuery.trim(), 0.0),
+            keywords: (hub.manualQuery.toLowerCase().match(/[a-z0-9]{4,}/g) || [])
+          }]
+        : pkgA.vector_nodes;
+
+      const targetNodes = pkgB.vector_nodes;
+      const matches = [];
+      let evaluatedPairs = 0;
+
+      sourceNodes.forEach(nA => {
+        targetNodes.forEach(nB => {
+          evaluatedPairs++;
+          const pairKey = `${nA.node_id}__${nB.node_id}`;
+          const preset = PAIR_PROFILES[pairKey];
+
+          const cScore = preset ? preset.c_score : computeDynamicScore(nA.keywords, nB.keywords);
+          const aNeedsB = preset ? preset.a_needs_b : (nA.has_needs && nB.has_offers ? Math.min(0.85, cScore * 1.04) : 0);
+          const bNeedsA = preset ? preset.b_needs_a : (nB.has_needs && nA.has_offers ? Math.min(0.80, cScore * 0.88) : 0);
+          const compScore = Math.max(aNeedsB, bNeedsA);
+          const ceProb = preset ? preset.ce_prob : Math.min(0.82, cScore * 0.96);
+          const vecSim = Math.max(cScore, aNeedsB);
+          const hybridScore = 0.5 * vecSim + 0.5 * ceProb;
+
+          const passes = isMode2
+            ? hybridScore >= hub.deepThreshold
+            : (cScore >= hub.simThreshold && compScore >= hub.compThreshold);
+
+          if (passes) {
+            let matchType = "🧭 Shared R&D Domain";
+            let matchDesc = "Strong thematic alignment — potential for joint research and co-development.";
+            if (isManual && aNeedsB >= 0.30) {
+              matchType = "🎯 Your Need → Partner's Offer";
+              matchDesc = "Your search need aligns directly with capabilities the partner offers.";
+            } else if (aNeedsB >= 0.30 && bNeedsA >= 0.30) {
+              matchType = "🔄 Mutual Exchange";
+              matchDesc = "Both initiatives complement each other's declared needs and offers.";
+            } else if (aNeedsB >= 0.30) {
+              matchType = "🎯 Your Need → Partner's Offer";
+              matchDesc = "Your initiative needs capabilities that the partner offers.";
+            } else if (bNeedsA >= 0.30) {
+              matchType = "💡 Partner's Need → Your Offer";
+              matchDesc = "The partner needs capabilities that your initiative offers.";
+            }
+
+            matches.push({
+              uid: `${isMode2 ? "m2" : "m1"}_${nA.node_id}_${nB.node_id}`,
+              node_id_a: nA.node_id,
+              node_id_b: nB.node_id,
+              label_a: ownVaultMap[nA.node_id] || nA.masked_label,
+              label_b: nB.masked_label, // Always masked until contact release!
+              trl_a: nA.trl,
+              trl_b: nB.trl,
+              ipr_a: nA.ipr_status,
+              ipr_b: nB.ipr_status,
+              c_score: cScore,
+              comp_score: compScore,
+              a_needs_b: aNeedsB,
+              b_needs_a: bNeedsA,
+              vec_sim: vecSim,
+              ce_prob: ceProb,
+              hybrid_score: hybridScore,
+              overlap: calculateTimelineOverlap(nA.start, nA.end, nB.start, nB.end),
+              themes: preset ? preset.themes : ["Digital Twins & Simulation", "AI, Machine Learning & Analytics"],
+              matchType,
+              matchDesc,
+              abstract_a: nA.sanitized_abstract || "",
+              abstract_b: nB.sanitized_abstract || "",
+              whySummary: preset
+                ? preset.whySummary
+                : `Verified alignment between ${ownVaultMap[nA.node_id] || nA.masked_label} and ${nB.masked_label}. Both parties share complementary technical focus areas; an initial scoping workshop is recommended to confirm interface specifications.`,
+              vector_preview: nA.vector_preview || getVectorPreview(nA.node_id, 0.01)
+            });
+          }
+        });
+      });
+
+      matches.sort((x, y) => isMode2 ? (y.hybrid_score - x.hybrid_score) : (y.comp_score - x.comp_score || y.c_score - x.c_score));
+
+      hub.analysisResults = {
+        engine: isMode2 ? "deep" : "matrix",
+        isManual,
+        sourceCount: sourceNodes.length,
+        targetCount: targetNodes.length,
+        evaluatedPairs,
+        thresholdSummary: isMode2
+          ? `Hybrid Confidence ≥ ${(hub.deepThreshold * 100).toFixed(0)}%`
+          : `Concept ≥ ${(hub.simThreshold * 100).toFixed(0)}% AND Synergy ≥ ${(hub.compThreshold * 100).toFixed(0)}%`,
+        privacyLabel: isMode2
+          ? "Pre-Sanitized Abstracts + Progressive Disclosure"
+          : (pkgA && pkgA.strict_vector_only && pkgB.strict_vector_only ? "Strict Vector-Only (0 raw text)" : "Pre-Sanitized Abstracts (Mutual Lock)"),
+        matches
+      };
+
+      if (showFeedback) {
+        showToast(`✅ Analysis complete: ${matches.length} synergy match(es) found.`, "success");
+        render();
+      }
+    }
+
+    function hubToggleApproval(matchUid, nodeA, nodeB, checked) {
+      state.hub.approvals[matchUid] = checked;
+      if (checked) {
+        addAuditLog(`Deal Approver (Sandvik)`, "OPT_IN_SIGNED_A", nodeA, "AUTHORIZED");
+        addAuditLog("Neutral Operator", "MUTUAL_CONTACT_UNLOCKED", `${nodeA} <-> ${nodeB}`, "AUTHORIZED");
+      }
+      render();
+    }
+
+    function hubGenerateActionPlan(matchUid) {
+      const m = state.hub.analysisResults?.matches.find(x => x.uid === matchUid);
+      if (!m) return;
+      const relA = state.hub.releasedContacts[m.node_id_a];
+      const relB = state.hub.releasedContacts[m.node_id_b];
+      const nameA = relA ? relA.real_name : m.label_a;
+      const nameB = relB ? relB.real_name : m.label_b;
+      const contactA = relA ? relA.contact : `Pending Gateway Release (${m.node_id_a})`;
+      const contactB = relB ? relB.contact : `Pending Gateway Release (${m.node_id_b})`;
+      const today = new Date().toISOString().slice(0, 10);
+
+      const md = `# Joint R&D Collaboration Action Plan
+**Date:** ${today}
+
+## 1. Collaboration Overview & Strategic Synergy Basis
+- **Party A (Sandvik):** *${nameA}* — Lead: ${contactA} (TRL ${m.trl_a}, ${m.ipr_a})
+- **Party B (Remedy):** *${nameB}* — Lead: ${contactB} (TRL ${m.trl_b}, ${m.ipr_b})
+- **Verified Alignment:** ${m.matchType} — Shared themes: ${m.themes.join(", ")}.
+
+## 2. Phase 1 (Days 1–14): Technical Scoping & Alignment Workshop
+- Confirm mutual technical problem statement and target operational use case.
+- Conduct TRL compatibility & interface review (TRL ${m.trl_a} ↔ TRL ${m.trl_b}).
+- Define strict black-box boundaries for feasibility testing.
+
+## 3. Phase 2 (Days 15–45): Joint Feasibility Study & Proof-of-Concept (PoC)
+- Validate minimal-exposure data/API interfaces between both organizations' architectures.
+- Allocate testbed environments, engineering hours, and quantitative validation benchmarks.
+
+## 4. Phase 3 (Days 46–90): Pilot Execution, Deliverables & Decision Gate
+- Execute controlled pilot against agreed KPIs with bi-weekly steering syncs.
+- Day 90 Go/No-Go Executive Gate toward formal Joint R&D Agreement or commercial licensing.
+
+## 5. Mutual Confidentiality & Fair-Dealing Commitment
+By proceeding with this collaboration process, both **Sandvik** and **Remedy** expressly commit to upholding strict mutual confidentiality with respect to all proprietary information, trade secrets, technical know-how, and commercial insights shared during discussions and evaluations. Neither party shall disclose the other party's confidential information to any unauthorized third party, nor seek to misappropriate or derive any unfair competitive advantage outside the mutually agreed scope of this collaboration.`;
+
+      state.hub.actionPlans[matchUid] = md;
+      addAuditLog(`Deal Approver (Sandvik)`, "ACTION_PLAN_GENERATED", `${m.node_id_a} <-> ${m.node_id_b}`, "AUTHORIZED");
+      showToast("📋 Generated 90-Day Collaboration Action Plan!", "success");
+      render();
+    }
+
+    function hubDownloadActionPlan(matchUid) {
+      const md = state.hub.actionPlans[matchUid];
+      if (!md) return;
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      downloadFile(`Collaboration_Action_Plan_Sandvik_Remedy_${today}.md`, md, "text/markdown");
+    }
+
+    // Mode 3: Own-Company Data Sovereignty (Sandvik only)
+    function hubToggleEraseNode(nodeId, checked) {
+      if (checked) state.hub.eraseSelectedNodes.add(nodeId);
+      else state.hub.eraseSelectedNodes.delete(nodeId);
+      render();
+    }
+
+    function hubEraseSelectedNodes() {
+      const pkg = state.hub.inbox.sandvik;
+      if (!pkg) return;
+      const toRemove = state.hub.eraseSelectedNodes;
+      const before = pkg.vector_nodes.length;
+      pkg.vector_nodes = pkg.vector_nodes.filter(n => !toRemove.has(n.node_id));
+      const removed = before - pkg.vector_nodes.length;
+      toRemove.forEach(nid => delete state.hub.releasedContacts[nid]);
+      if (pkg.vector_nodes.length === 0) state.hub.inbox.sandvik = null;
+      state.hub.eraseSelectedNodes.clear();
+      state.hub.analysisResults = null;
+      addAuditLog("Deal Approver (Sandvik)", "COMPANY_NODES_ERASED", `Sandvik (nodes=${removed})`, "AUTHORIZED");
+      showToast(`🗑️ Permanently deleted ${removed} Sandvik node(s) from Hub.`, "success");
+      render();
+    }
+
+    function hubRevokeOwnReleases() {
+      let count = 0;
+      Object.keys(state.hub.releasedContacts).forEach(nid => {
+        if (state.hub.releasedContacts[nid].company_name === "Sandvik") {
+          delete state.hub.releasedContacts[nid];
+          count++;
+        }
+      });
+      addAuditLog("Deal Approver (Sandvik)", "COMPANY_RELEASES_REVOKED", `Sandvik (releases=${count})`, "AUTHORIZED");
+      showToast(`🔒 Revoked ${count} Sandvik released contact(s) from Hub.`, "success");
+      render();
+    }
+
+    function hubEraseAllOwnData() {
+      if (!state.hub.confirmEraseAll) return;
+      const nodeCount = state.hub.inbox.sandvik ? state.hub.inbox.sandvik.vector_nodes.length : 0;
+      state.hub.inbox.sandvik = null;
+      let relCount = 0;
+      Object.keys(state.hub.releasedContacts).forEach(nid => {
+        if (state.hub.releasedContacts[nid].company_name === "Sandvik") {
+          delete state.hub.releasedContacts[nid];
+          relCount++;
+        }
+      });
+      state.hub.analysisResults = null;
+      state.hub.confirmEraseAll = false;
+      state.hub.eraseSelectedNodes.clear();
+      addAuditLog("Deal Approver (Sandvik)", "COMPANY_ALL_DATA_ERASED", `Sandvik (nodes=${nodeCount}, releases=${relCount})`, "AUTHORIZED");
+      showToast("🗑️ Permanently erased all Sandvik data from Black Box Hub. Remedy's data untouched.", "success");
+      render();
+    }
+
+    function exportAuditCsv() {
+      const header = "Timestamp,Active_Role,Action_Type,Target_Context,Security_Status\n";
+      const rows = state.auditLogs.map(r =>
+        [r.timestamp, r.role, r.action, r.target, r.status]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      ).join("\n");
+      downloadFile(`blackbox_audit_log_${new Date().toISOString().slice(0, 10)}.csv`, header + rows, "text/csv");
+    }
+
+    // ---------------------------------------------------------
+    // 7. RENDERING ENGINE
+    // ---------------------------------------------------------
+    function renderTopTabs() {
+      ["sandvik", "remedy", "hub"].forEach(id => {
+        const btn = document.getElementById(`tab-${id}`);
+        if (state.perspective === id) {
+          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#065F46] text-white ring-2 ring-emerald-400/70 shadow cursor-pointer";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer";
+        }
+      });
+    }
+
+    function renderGatewaySidebar(key) {
+      const gw = state.gateways[key];
+      const roleNote = gw.role === "Deal Approver"
+        ? "🔑 Permissions: Full access including local vault contact release."
+        : gw.role === "Scout / Analyst"
+          ? "🔍 Permissions: Analyze & push vectors. Vault contact release requires Deal Approver."
+          : "📋 Permissions: Read-only audit inspection (no transmissions or releases).";
+
+      return `
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">🔌 Private Data Gateway</h2>
+          <p class="text-xs text-slate-500 mt-0.5">100% On-Premise — runs inside ${escapeHtml(gw.company)}'s firewall.</p>
+        </div>
+
+        <div class="bg-white border border-slate-300 border-l-4 border-l-[#065F46] rounded-lg p-3 text-sm space-y-1.5 shadow-sm">
+          <div>👤 <strong>User:</strong> ${escapeHtml(gw.user)}</div>
+          <div>🏢 <strong>Company:</strong> ${escapeHtml(gw.company)}</div>
+          <div class="pt-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">🎭 Active Role:</label>
+            <select onchange="gwSetRole('${key}', this.value)"
+              class="w-full border border-slate-300 rounded-md px-2 py-1 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#065F46]">
+              ${["Deal Approver", "Scout / Analyst", "Compliance Auditor"].map(r =>
+                `<option value="${r}" ${gw.role === r ? "selected" : ""}>${r}</option>`
+              ).join("")}
+            </select>
+          </div>
+          <p class="text-xs text-slate-500 pt-1">${roleNote}</p>
+        </div>
+
+        <hr class="border-[#065F46]/40" />
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-2">🔒 Export Privacy Mode</h3>
+          <label class="flex items-start gap-2.5 text-sm cursor-pointer select-none">
+            <input type="checkbox" ${gw.strictVectorOnly ? "checked" : ""}
+              onchange="gwToggleStrict('${key}', this.checked)"
+              class="mt-1 h-4 w-4 accent-[#065F46] rounded cursor-pointer" />
+            <span>Strict Vector-Only (no text abstracts exported)</span>
+          </label>
+
+          ${gw.strictVectorOnly ? `
+            <div class="mt-2.5 bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-600 rounded-lg p-2.5 text-xs text-emerald-900">
+              🛡️ <strong>Strict Vector-Only active:</strong> 0 characters of free text leave this machine.
+            </div>
+          ` : `
+            <div class="mt-2.5 bg-amber-50 border border-amber-300 border-l-4 border-l-amber-600 rounded-lg p-2.5 text-xs text-amber-900">
+              ⚠️ <strong>Reduced Privacy Warning:</strong> Disabling <em>Strict Vector-Only</em> allows human-readable text abstracts to leave this machine. All node checkboxes were unchecked by default — review and explicitly confirm each outgoing abstract.
+            </div>
+          `}
+        </div>
+
+        <hr class="border-[#065F46]/40" />
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-800 mb-1">🛡️ Differential Privacy (DP)</h3>
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span>Gaussian Noise (σ):</span>
+            <span class="font-mono font-semibold text-[#065F46]">${gw.dpSigma.toFixed(3)}</span>
+          </div>
+          <input type="range" min="0" max="0.05" step="0.005" value="${gw.dpSigma}"
+            oninput="gwSetDpSigma('${key}', this.value)"
+            class="w-full accent-[#065F46] cursor-pointer" />
+          <p class="text-[11px] text-slate-500 mt-1">Perturbs 384-dim vectors & re-normalizes to mitigate Vector Inversion.</p>
+        </div>
+
+        <hr class="border-[#065F46]/40" />
+
+        <div class="text-xs space-y-1.5">
+          <h3 class="text-sm font-bold text-slate-800">🌐 Black Box Hub Connection</h3>
+          <div class="bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 font-mono text-[11px] text-slate-700">
+            Push-Only HTTP :8765 (Simulated Local Transport)
+          </div>
+          ${gw.hubAuthVerified
+            ? `<div class="bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md px-2.5 py-1.5 font-semibold">🔓 Hub Auth Active (${escapeHtml(gw.user)})</div>`
+            : `<div class="bg-amber-50 text-amber-800 border border-amber-200 rounded-md px-2.5 py-1.5 font-semibold">🔒 Hub Sign-In Required Before Push</div>`
+          }
+        </div>
+      `;
+    }
+
+    function renderGatewayMain(key) {
+      const gw = state.gateways[key];
+      const isAuditor = gw.role === "Compliance Auditor";
+      const isApprover = gw.role === "Deal Approver";
+
+      const privacyBanner = gw.strictVectorOnly
+        ? `<div class="bg-emerald-50 border border-emerald-200 border-l-[5px] border-l-emerald-600 rounded-lg p-3.5 text-sm text-emerald-950 mb-5">
+            🔒 <strong>Strict Vector-Only Guarantee (Strictest Mode):</strong> Original files, raw descriptions, project names, contacts, <strong>and all text abstracts</strong> remain 100% on this machine. Only 384-dimensional mathematical vectors and structured metadata are sent to the Black Box.
+          </div>`
+        : `<div class="bg-amber-50 border border-amber-300 border-l-[5px] border-l-amber-600 rounded-lg p-3.5 text-sm text-amber-950 mb-5">
+            ⚠️ <strong>Reduced Privacy Mode (Option B — Text Abstracts Enabled):</strong> Disabling <em>Strict Vector-Only</em> lowers privacy because human-readable pre-sanitized abstracts will be included. Every node starts <strong>unchecked</strong> and requires Red-to-Green human confirmation before export.
+          </div>`;
+
+      const stepBtn = (num, label) => {
+        const active = gw.step === num;
+        return `<button onclick="gwSetStep('${key}', ${num})"
+          class="flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold border transition cursor-pointer ${
+            active
+              ? "bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm"
+              : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
+          }">${label}</button>`;
+      };
+
+      let stepBody = "";
+
+      // ---------------- STEP 1 ----------------
+      if (gw.step === 1) {
+        stepBody = `
+          <h2 class="text-xl font-bold text-[#1E3A8A] mb-3">Step 1 — Load ${escapeHtml(gw.company)}'s Confidential Documents</h2>
+          ${isAuditor ? `
+            <div class="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm text-amber-900">
+              📋 <strong>Compliance Auditor (Read-Only Mode):</strong> Document ingestion is disabled for this role. Switch to <code>Deal Approver</code> or <code>Scout / Analyst</code> in the sidebar.
+            </div>
+          ` : `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-sm font-semibold text-slate-800">Pre-Loaded Local R&D Documents (${gw.documents.length} files):</span>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg cursor-pointer">
+                  ➕ Add Local .txt / .json File
+                  <input type="file" accept=".txt,.json" class="hidden" onchange="gwUploadLocalFile('${key}', this)" />
+                </label>
+              </div>
+              <div class="space-y-2">
+                ${gw.documents.map(d => `
+                  <div class="bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div>
+                      <span class="font-mono text-xs bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded mr-2">${escapeHtml(d.node_id)}</span>
+                      <span class="font-semibold text-slate-900">${escapeHtml(d.real_name)}</span>
+                      <span class="text-xs text-slate-500 ml-2">(${escapeHtml(d.source_file)})</span>
+                    </div>
+                    <span class="text-xs font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">TRL ${escapeHtml(d.trl)}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <button onclick="gwRunAnalysis('${key}')"
+              class="w-full py-3 px-5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+              ${gw.strictVectorOnly
+                ? "⚙️ Analyze & Vectorize Locally (Strict Vector-Only)"
+                : "⚙️ Analyze, Pre-Sanitize & Vectorize Locally (Option B)"}
+            </button>
+          `}
+        `;
+      }
+
+      // ---------------- STEP 2 ----------------
+      else if (gw.step === 2) {
+        if (!gw.analyzed) {
+          stepBody = `
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-900">
+              No analyzed documents in this session yet. Analyze your documents in Step 1 first.
+              <div class="mt-3">
+                <button onclick="gwSetStep('${key}', 1)" class="px-4 py-2 rounded-lg bg-[#16A34A] text-white font-semibold text-sm cursor-pointer">
+                  ← Go to Step 1
+                </button>
+              </div>
+            </div>
+          `;
+        } else {
+          const selectedDocs = gw.documents.filter(d => d.include_in_export);
+          const unverifiedIds = gw.strictVectorOnly
+            ? []
+            : selectedDocs.filter(d => !d.sanitized_abstract.trim() || d.approved_snapshot !== d.sanitized_abstract.trim()).map(d => d.node_id);
+          const canSendBase = !isAuditor && selectedDocs.length > 0 && unverifiedIds.length === 0 && gw.reviewConfirmed;
+          const canPushHttp = canSendBase && gw.hubAuthVerified;
+
+          stepBody = `
+            <h2 class="text-xl font-bold text-[#1E3A8A] mb-3">Step 2 — Review What Stays Local vs. What Is Sent to the Black Box</h2>
+
+            <div class="space-y-4 mb-6">
+              ${gw.documents.map((doc, idx) => {
+                const isVerified = Boolean(doc.approved_snapshot && doc.approved_snapshot === doc.sanitized_abstract.trim());
+                return `
+                  <details ${idx === 0 ? "open" : ""} class="border border-slate-300 rounded-xl bg-white shadow-sm overflow-hidden">
+                    <summary class="px-4 py-3 bg-slate-50 cursor-pointer font-semibold text-sm text-slate-900 flex items-center justify-between">
+                      <span>${escapeHtml(doc.node_id)} — ${escapeHtml(doc.real_name)} (TRL: ${escapeHtml(doc.trl)})</span>
+                      <span class="text-xs font-medium ${doc.include_in_export ? "text-emerald-700" : "text-slate-400"}">
+                        ${doc.include_in_export ? "Included" : "Excluded"}
+                      </span>
+                    </summary>
+                    <div class="p-4 space-y-3 border-t border-slate-200">
+                      <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+                        <input type="checkbox" ${doc.include_in_export ? "checked" : ""} ${isAuditor ? "disabled" : ""}
+                          onchange="gwToggleNodeInclude('${key}', '${doc.node_id}', this.checked)"
+                          class="h-4 w-4 accent-[#065F46] cursor-pointer" />
+                        Include this node in the Black Box vector package
+                      </label>
+
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                        <div class="bg-red-50/80 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 space-y-1">
+                          <div class="font-bold text-red-900">🔴 STAYS LOCAL (Never Leaves Machine)</div>
+                          <div><strong>Real Name:</strong> ${escapeHtml(doc.real_name)}</div>
+                          <div><strong>Contact Person:</strong> ${escapeHtml(doc.contact)}</div>
+                          <div><strong>Source File:</strong> <span class="text-xs font-mono">${escapeHtml(doc.source_file)}</span></div>
+                          <div class="text-xs text-slate-700 pt-1"><strong>Raw Description (excerpt):</strong> ${escapeHtml(doc.raw_description.slice(0, 175))}...</div>
+                        </div>
+
+                        <div class="bg-blue-50/80 border border-blue-200 border-l-4 border-l-blue-600 rounded-lg p-3 space-y-1">
+                          <div class="font-bold text-blue-950">🔵 SENT TO BLACK BOX (Safe Package)</div>
+                          <div><strong>Node ID:</strong> <code class="bg-white px-1.5 py-0.5 rounded border border-blue-200 text-xs">${escapeHtml(doc.node_id)}</code></div>
+                          <div><strong>Masked Label:</strong> ${escapeHtml(doc.masked_label)}</div>
+                          <div><strong>TRL:</strong> ${escapeHtml(doc.trl)} | <strong>Timeline:</strong> ${escapeHtml(doc.start)} – ${escapeHtml(doc.end)}</div>
+                          <div><strong>Vectors:</strong> Concept ✅ | Needs ${doc.has_needs ? "✅" : "—"} | Offers ${doc.has_offers ? "✅" : "—"}</div>
+                          <div><strong>Privacy Mode:</strong> ${gw.strictVectorOnly ? "Strict Vector-Only (0 chars text)" : "Local Ollama (qwen2.5:3b) + Leak Scrubber"}</div>
+                        </div>
+                      </div>
+
+                      ${!gw.strictVectorOnly ? `
+                        <div class="rounded-xl p-4 border-2 transition-colors ${
+                          isVerified
+                            ? "border-[#059669] bg-[#ECFDF5]"
+                            : "border-[#DC2626] bg-[#FEF2F2]"
+                        }">
+                          <div class="font-bold text-sm mb-2 ${isVerified ? "text-[#065F46]" : "text-[#991B1B]"}">
+                            ${isVerified
+                              ? "🟢 Abstract Confirmed — Read, Edited & Approved for Export"
+                              : "🔴 Unverified Abstract — Read, Edit & Confirm Before Sending"}
+                          </div>
+                          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                            <div class="md:col-span-2">
+                              <label class="block text-xs font-medium text-slate-600 mb-1">Review or edit pre-sanitized abstract (Option B):</label>
+                              <textarea rows="3" ${isAuditor ? "disabled" : ""}
+                                oninput="gwEditAbstract('${key}', '${doc.node_id}', this.value)"
+                                class="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#065F46]">${escapeHtml(doc.sanitized_abstract)}</textarea>
+                            </div>
+                            <div class="space-y-2">
+                              ${!isVerified ? `
+                                <button onclick="gwConfirmAbstract('${key}', '${doc.node_id}')" ${isAuditor ? "disabled" : ""}
+                                  class="w-full py-2 px-3 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white font-semibold text-xs cursor-pointer transition">
+                                  ✅ Confirm Abstract Safe to Send
+                                </button>
+                              ` : `
+                                <button onclick="gwUnlockAbstract('${key}', '${doc.node_id}')" ${isAuditor ? "disabled" : ""}
+                                  class="w-full py-2 px-3 rounded-lg bg-[#059669] hover:bg-emerald-700 text-white font-semibold text-xs cursor-pointer transition">
+                                  🟢 Verified (Click to Unlock)
+                                </button>
+                              `}
+                              <button onclick="gwRegenerateAbstract('${key}', '${doc.node_id}')" ${isAuditor ? "disabled" : ""}
+                                class="w-full py-1.5 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-medium text-xs cursor-pointer transition">
+                                🤖 Regenerate Local Abstract (qwen2.5:3b)
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ` : ""}
+
+                      <div class="mono-vec text-xs bg-slate-50 border border-slate-300 rounded-md px-3 py-2 text-slate-700 overflow-x-auto">
+                        Concept vector (σ=${gw.dpSigma.toFixed(3)}): ${escapeHtml(getVectorPreview(doc.node_id, gw.dpSigma))}
+                      </div>
+                    </div>
+                  </details>
+                `;
+              }).join("")}
+            </div>
+
+            <hr class="border-[#065F46]/40 my-5" />
+
+            <div class="text-sm text-slate-700 mb-4">
+              <strong>Ready-to-send package:</strong> <code>${selectedDocs.length}</code> node(s) |
+              <code>raw_text_included: False</code> | <code>contacts_included: False</code> |
+              <code>strict_vector_only: ${gw.strictVectorOnly}</code>
+            </div>
+
+            ${isAuditor ? `
+              <div class="bg-amber-50 border border-amber-300 rounded-lg p-3.5 text-sm text-amber-900">
+                📋 <strong>Compliance Auditor (Read-Only Mode):</strong> Exporting or transmitting packages is disabled.
+              </div>
+            ` : `
+              <!-- Hub Transmission Auth Gate -->
+              <div class="border border-slate-300 rounded-xl p-4 bg-slate-50/70 mb-4">
+                <h3 class="text-sm font-bold text-slate-900 mb-2">🔐 Black Box Hub Sign-In (Transmission Security Layer)</h3>
+                ${gw.hubAuthVerified ? `
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-900">
+                    <span>✅ <strong>Authenticated to Black Box Hub</strong> as <strong>${escapeHtml(gw.user)}</strong></span>
+                    <button onclick="gwLockHubAuth('${key}')" class="px-3 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">
+                      🔒 Lock Hub Auth
+                    </button>
+                  </div>
+                ` : `
+                  <p class="text-xs text-slate-600 mb-2.5">
+                    Enter the active Black Box Hub session password before pushing vectors over HTTP (demo hint: <code class="bg-white px-1.5 py-0.5 border rounded font-bold">demo123</code>).
+                  </p>
+                  <div class="flex flex-wrap gap-2">
+                    <input id="hub-pw-${key}" type="password" placeholder="Hub password (demo123)"
+                      class="flex-1 min-w-[200px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#065F46]" />
+                    <button onclick="gwVerifyHubAuth('${key}')"
+                      class="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm cursor-pointer">
+                      🔑 Authenticate to Black Box Hub
+                    </button>
+                  </div>
+                `}
+              </div>
+
+              ${selectedDocs.length === 0 ? `
+                <div class="bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs text-amber-900 mb-3">
+                  Select at least one node above before sending or downloading.
+                </div>
+              ` : unverifiedIds.length > 0 ? `
+                <div class="bg-red-50 border border-red-300 rounded-lg p-3 text-xs text-red-900 mb-3">
+                  🔴 <strong>Abstract Confirmation Required:</strong> Click <strong>Confirm Abstract Safe to Send</strong> (turning the red frame green) for: ${unverifiedIds.map(id => `<code>${escapeHtml(id)}</code>`).join(", ")}
+                </div>
+              ` : ""}
+
+              <label class="flex items-start gap-2.5 text-sm font-medium text-slate-800 mb-4 cursor-pointer">
+                <input type="checkbox" ${gw.reviewConfirmed ? "checked" : ""}
+                  onchange="gwToggleReviewConfirm('${key}', this.checked)"
+                  class="mt-1 h-4 w-4 accent-[#065F46] cursor-pointer" />
+                <span>I confirm that I have reviewed all outgoing data above and verified that it is safe to send to Black Box Hub.</span>
+              </label>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="pushPackageToHub('${key}')" ${canPushHttp ? "" : "disabled"}
+                  class="py-2.5 px-4 rounded-lg font-semibold text-sm transition ${
+                    canPushHttp
+                      ? "bg-[#16A34A] hover:bg-[#15803D] text-white cursor-pointer shadow-sm"
+                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }">
+                  🚀 Push Directly to Black Box Hub (HTTP)
+                </button>
+                <button onclick="downloadVectorPackage('${key}')" ${canSendBase ? "" : "disabled"}
+                  class="py-2.5 px-4 rounded-lg font-semibold text-sm transition ${
+                    canSendBase
+                      ? "bg-[#10B981] hover:bg-[#059669] text-white cursor-pointer shadow-sm"
+                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }">
+                  💾 Download ${escapeHtml(gw.company.toLowerCase())}.vectors.json
+                </button>
+              </div>
+            `}
+          `;
+        }
+      }
+
+      // ---------------- STEP 3 ----------------
+      else {
+        const selectedDoc = gw.documents.find(d => d.node_id === gw.selectedVaultNodeId) || gw.documents[0];
+        const isAlreadyReleased = Boolean(state.hub.releasedContacts[selectedDoc.node_id]);
+
+        stepBody = `
+          <h2 class="text-xl font-bold text-[#1E3A8A] mb-2">Step 3 — 🔐 ${escapeHtml(gw.company)} Local Vault & Contact Release</h2>
+          <p class="text-sm text-slate-600 mb-4">
+            Because the Black Box Hub never receives real project names or contact details in the vector package, the company's <strong>Deal Approver</strong> can selectively release a matched node from here only after Double Opt-In approval.
+          </p>
+
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Select Node ID from On-Premise Vault:</label>
+          <select onchange="gwSelectVaultNode('${key}', this.value)"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white mb-4 focus:outline-none focus:ring-2 focus:ring-[#065F46]">
+            ${gw.documents.map(d => `
+              <option value="${d.node_id}" ${d.node_id === selectedDoc.node_id ? "selected" : ""}>
+                ${escapeHtml(d.node_id)} — ${escapeHtml(d.real_name)}
+              </option>
+            `).join("")}
+          </select>
+
+          <div class="bg-red-50/80 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-4 text-sm space-y-1 mb-4">
+            <div class="font-bold text-red-900">Local Vault Record for <code>${escapeHtml(selectedDoc.node_id)}</code>:</div>
+            <div><strong>Real Project Name:</strong> ${escapeHtml(selectedDoc.real_name)}</div>
+            <div><strong>Contact Person:</strong> ${escapeHtml(selectedDoc.contact)}</div>
+            <div><strong>IPR / Patents:</strong> ${escapeHtml(selectedDoc.ipr.join(", ") || "Not specified")}</div>
+          </div>
+
+          ${!isApprover ? `
+            <div class="bg-amber-50 border border-amber-300 rounded-lg p-3.5 text-sm text-amber-900">
+              🔒 <strong>Role Restriction (${escapeHtml(gw.role)}):</strong> Releasing confidential contact identities requires the <strong>Deal Approver</strong> role.
+            </div>
+          ` : `
+            ${isAlreadyReleased ? `
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-900 mb-3">
+                ✅ Contact identity for <code>${escapeHtml(selectedDoc.node_id)}</code> has been released to Black Box Hub.
+              </div>
+            ` : ""}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button onclick="gwReleaseContact('${key}')"
+                class="py-2.5 px-4 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm cursor-pointer shadow-sm">
+                🔓 Release Contact to Black Box Hub (HTTP)
+              </button>
+              <button onclick="gwDownloadReleaseKey('${key}')"
+                class="py-2.5 px-4 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white font-semibold text-sm cursor-pointer shadow-sm">
+                📥 Download Release Key (release_${escapeHtml(selectedDoc.node_id)}.json)
+              </button>
+            </div>
+          `}
+        `;
+      }
+
+      return `
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 pb-2 border-b-2 border-[#065F46] mb-1">
+          🔌 Private Data Gateway — ${escapeHtml(gw.company)}
+        </h1>
+        <p class="text-sm text-slate-600 mb-4">
+          Local data analysis and vectorization prior to Black Box collaboration (signed in as <strong>${escapeHtml(gw.user)}</strong> — <em>${escapeHtml(gw.role)}</em>).
+        </p>
+
+        ${privacyBanner}
+
+        <div class="flex flex-col sm:flex-row gap-2 mb-5">
+          ${stepBtn(1, "1️⃣ Data Ingestion & Analysis")}
+          ${stepBtn(2, "2️⃣ Review & Send to Black Box")}
+          ${stepBtn(3, "3️⃣ Local Vault & Contact Release")}
+        </div>
+
+        <hr class="border-[#065F46]/40 mb-5" />
+        ${stepBody}
+      `;
+    }
+
+    function renderHubSidebar() {
+      const hub = state.hub;
+      const inboxCount = (hub.inbox.sandvik ? 1 : 0) + (hub.inbox.remedy ? 1 : 0);
+
+      const navItem = (id, label) => {
+        const active = hub.mode === id;
+        return `
+          <button onclick="hubSetMode('${id}')"
+            class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer flex items-center gap-2 ${
+              active
+                ? "bg-emerald-50 text-[#065F46] border border-emerald-300 font-semibold"
+                : "text-slate-700 hover:bg-slate-100"
+            }">
+            <span class="h-2.5 w-2.5 rounded-full ${active ? "bg-[#065F46]" : "bg-slate-300"}"></span>
+            <span>${label}</span>
+          </button>
+        `;
+      };
+
+      return `
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">🛡️ Black Box Hub</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Neutral synergy discovery & governance layer.</p>
+        </div>
+
+        <div class="bg-white border border-slate-300 border-l-4 border-l-[#065F46] rounded-lg p-3 text-sm space-y-1.5 shadow-sm">
+          <div>👤 <strong>User:</strong> ${escapeHtml(hub.user)}</div>
+          <div>🏢 <strong>Perspective:</strong> ${escapeHtml(hub.perspectiveCompany)}</div>
+          <div>🤝 <strong>Partner:</strong> ${escapeHtml(hub.partnerCompany)} <em>(Pre-Approved)</em></div>
+          <div class="pt-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">🎭 Active Role:</label>
+            <select onchange="hubSetRole(this.value)"
+              class="w-full border border-slate-300 rounded-md px-2 py-1 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#065F46]">
+              ${["Deal Approver", "Scout / Analyst", "Compliance Auditor"].map(r =>
+                `<option value="${r}" ${hub.role === r ? "selected" : ""}>${r}</option>`
+              ).join("")}
+            </select>
+          </div>
+        </div>
+
+        <hr class="border-[#065F46]/40" />
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Select Analysis Mode</div>
+          ${hub.role !== "Compliance Auditor" ? `
+            ${navItem("mode1", "1. Synergy Matcher (Pure 384-dim Vectors)")}
+            ${navItem("mode2", "2. Deep Discovery (Sanitized Abstracts + AI)")}
+            ${navItem("mode3", "3. Manage & Erase Own Company Data")}
+          ` : ""}
+          ${navItem("audit", "Compliance & Security Audit Log")}
+        </div>
+
+        <hr class="border-[#065F46]/40" />
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-950 space-y-1">
+          <div class="font-semibold">🌐 Push-Only HTTP Receiver</div>
+          <div class="font-mono text-[11px]">http://127.0.0.1:8765</div>
+          <div>🔐 Requires Hub password (<code>demo123</code>)</div>
+          <div>📦 Inbox packages loaded: <strong>${inboxCount} / 2</strong></div>
+        </div>
+      `;
+    }
+
+    function renderHubMain() {
+      const hub = state.hub;
+      let content = "";
+
+      // ---------------- AUDIT LOG VIEW ----------------
+      if (hub.mode === "audit") {
+        const logs = hub.auditLogs;
+        const blocked = logs.filter(l => l.status === "BLOCKED").length;
+        const unlocks = logs.filter(l => l.action === "MUTUAL_CONTACT_UNLOCKED").length;
+        const plans = logs.filter(l => l.action === "ACTION_PLAN_GENERATED").length;
+
+        content = `
+          <h2 class="text-xl font-bold text-[#1E3A8A] mb-1">📋 Black Box Governance & Flight Recorder</h2>
+          <p class="text-sm text-slate-600 mb-4">Immutable append-only audit ledger recording sign-ins, Gateway authentications, queries, anti-inference blocks, consent unlocks, data erasures, and Action Plan generations.</p>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Recorded Events</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${logs.length}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Blocked Attempts</div>
+              <div class="text-2xl font-bold text-red-600 mt-1">${blocked}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Contact Unlocks</div>
+              <div class="text-2xl font-bold text-[#065F46] mt-1">${unlocks}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Action Plans</div>
+              <div class="text-2xl font-bold text-[#1E3A8A] mt-1">${plans}</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-x-auto shadow-sm mb-4">
+            <table class="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5">Timestamp</th>
+                  <th class="px-3 py-2.5">Active Role</th>
+                  <th class="px-3 py-2.5">Action Type</th>
+                  <th class="px-3 py-2.5">Target Context</th>
+                  <th class="px-3 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${[...logs].reverse().map(row => {
+                  const badge = row.status === "BLOCKED"
+                    ? "bg-red-100 text-red-800 border-red-200"
+                    : row.status === "AUTHORIZED"
+                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                      : "bg-blue-100 text-blue-800 border-blue-200";
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-3 py-2 font-mono text-xs whitespace-nowrap">${escapeHtml(row.timestamp)}</td>
+                      <td class="px-3 py-2">${escapeHtml(row.role)}</td>
+                      <td class="px-3 py-2 font-mono text-xs font-semibold">${escapeHtml(row.action)}</td>
+                      <td class="px-3 py-2 text-slate-600">${escapeHtml(row.target)}</td>
+                      <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${badge}">${escapeHtml(row.status)}</span></td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <button onclick="exportAuditCsv()"
+            class="px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm cursor-pointer shadow-sm">
+            📥 Export Full Audit Trail (.csv)
+          </button>
+        `;
+      }
+
+      // ---------------- MODE 3: OWN-COMPANY ERASURE ----------------
+      else if (hub.mode === "mode3") {
+        const pkgA = hub.inbox.sandvik;
+        const ownNodes = pkgA ? pkgA.vector_nodes : [];
+        const ownReleases = Object.values(hub.releasedContacts).filter(r => r.company_name === "Sandvik");
+        const isApprover = hub.role === "Deal Approver";
+
+        content = `
+          <h2 class="text-xl font-bold text-[#1E3A8A] mb-1">🗑️ Manage & Erase Sandvik's Data in Black Box Hub</h2>
+          <p class="text-sm text-slate-600 mb-4">
+            Scoped exclusively to <strong>Sandvik</strong> — partner company datasets (Remedy) cannot be inspected or modified here. Original files and local vaults on your machine remain untouched.
+          </p>
+
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Sandvik Vector Nodes in Hub</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${ownNodes.length}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 text-center shadow-sm">
+              <div class="text-xs text-slate-500">Sandvik Released Contacts in Hub</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${ownReleases.length}</div>
+            </div>
+          </div>
+
+          ${!pkgA && ownReleases.length === 0 ? `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-sm text-emerald-900">
+              ✅ <strong>Clean State:</strong> Black Box Hub currently holds 0 vector packages and 0 released contacts for Sandvik.
+            </div>
+          ` : !isApprover ? `
+            <div class="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm text-amber-900">
+              🔒 <strong>Role Restriction (${escapeHtml(hub.role)}):</strong> Permanent erasure requires the <strong>Deal Approver</strong> role.
+            </div>
+          ` : `
+            ${ownNodes.length > 0 ? `
+              <div class="bg-white border border-slate-200 rounded-xl p-4 mb-4 space-y-2.5">
+                <h3 class="font-bold text-sm text-slate-900">Option 1 — Remove Specific Sandvik Vector Node(s)</h3>
+                <div class="space-y-1.5">
+                  ${ownNodes.map(n => `
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="checkbox" ${hub.eraseSelectedNodes.has(n.node_id) ? "checked" : ""}
+                        onchange="hubToggleEraseNode('${n.node_id}', this.checked)"
+                        class="h-4 w-4 accent-red-600 cursor-pointer" />
+                      <span><code>${escapeHtml(n.node_id)}</code> — ${escapeHtml(n.masked_label)} (TRL ${escapeHtml(n.trl)})</span>
+                    </label>
+                  `).join("")}
+                </div>
+                <button onclick="hubEraseSelectedNodes()" ${hub.eraseSelectedNodes.size === 0 ? "disabled" : ""}
+                  class="w-full py-2 rounded-lg font-semibold text-sm ${
+                    hub.eraseSelectedNodes.size > 0
+                      ? "bg-[#DC2626] hover:bg-red-700 text-white cursor-pointer"
+                      : "bg-red-200 text-white cursor-not-allowed"
+                  }">
+                  🗑️ Delete Selected Node(s) from Hub
+                </button>
+              </div>
+            ` : ""}
+
+            ${ownReleases.length > 0 ? `
+              <div class="bg-white border border-slate-200 rounded-xl p-4 mb-4 space-y-2.5">
+                <h3 class="font-bold text-sm text-slate-900">Option 2 — Revoke Sandvik's Released Contact(s) Only</h3>
+                <p class="text-xs text-slate-600">Released: ${ownReleases.map(r => `<code>${escapeHtml(r.node_id)}</code>`).join(", ")}</p>
+                <button onclick="hubRevokeOwnReleases()"
+                  class="w-full py-2 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white font-semibold text-sm cursor-pointer">
+                  🔒 Revoke All ${ownReleases.length} Released Contact(s)
+                </button>
+              </div>
+            ` : ""}
+
+            <div class="bg-white border border-red-200 rounded-xl p-4 space-y-3">
+              <h3 class="font-bold text-sm text-red-900">Option 3 — Permanently Erase All Sandvik Data from Hub</h3>
+              <label class="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" ${hub.confirmEraseAll ? "checked" : ""}
+                  onchange="state.hub.confirmEraseAll = this.checked; render();"
+                  class="mt-1 h-4 w-4 accent-red-600 cursor-pointer" />
+                <span>I confirm that I want to permanently delete Sandvik's entire vector package and all released contact records from Black Box Hub.</span>
+              </label>
+              <button onclick="hubEraseAllOwnData()" ${hub.confirmEraseAll ? "" : "disabled"}
+                class="w-full py-2.5 rounded-lg font-semibold text-sm ${
+                  hub.confirmEraseAll
+                    ? "bg-[#DC2626] hover:bg-red-700 text-white cursor-pointer"
+                    : "bg-red-200 text-white cursor-not-allowed"
+                }">
+                🗑️ Erase All Sandvik Data from Black Box Hub
+              </button>
+            </div>
+          `}
+        `;
+      }
+
+      // ---------------- MODE 1 & MODE 2 ----------------
+      else {
+        const isMode2 = hub.mode === "mode2";
+        const pkgA = hub.inbox.sandvik;
+        const pkgB = hub.inbox.remedy;
+        const ownVaultMap = {};
+        state.gateways.sandvik.documents.forEach(d => { ownVaultMap[d.node_id] = d.real_name; });
+
+        const remDeep = MAX_QUERIES_PER_SESSION - hub.deepQueryCount;
+        const remManual = MAX_QUERIES_PER_SESSION - hub.matrixManualQueryCount;
+
+        content = `
+          ${isMode2 ? `
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-900 mb-4">
+              🛡️ <strong>Anti-Inference Rate Limit:</strong> <strong>${remDeep} of ${MAX_QUERIES_PER_SESSION}</strong> deep-discovery queries remaining in this session.
+            </div>
+          ` : ""}
+
+          <!-- Locked Collaboration Partner Banner -->
+          <div class="bg-blue-50 border border-blue-200 border-l-[5px] border-l-blue-600 rounded-lg p-3.5 text-sm text-blue-950 mb-5">
+            🤝 <strong>Locked Collaboration Partner:</strong> Remedy &nbsp;|&nbsp; ✅ <strong>Data Sharing Pre-Approved</strong><br/>
+            ${pkgB ? `
+              📦 Loaded <strong>${pkgB.vector_nodes.length}</strong> vector node(s) &nbsp;|&nbsp;
+              Mode: <strong>${pkgB.strict_vector_only ? "Strict Vector-Only (0 characters of text)" : "Pre-Sanitized Abstracts (Option B)"}</strong> &nbsp;|&nbsp;
+              DP σ=<code>${pkgB.dp_noise_sigma.toFixed(3)}</code> &nbsp;|&nbsp; Raw text: <code>False</code> &nbsp;|&nbsp; Contacts: <code>False</code>
+            ` : `
+              ⏳ Waiting for <strong>Remedy</strong>'s <code>.vectors.json</code> package. Push it from the <em>Remedy Gateway</em> tab above or click <strong>⚡ Quick-Load Full Demo</strong>.
+            `}
+          </div>
+
+          <!-- Section 1: Sandvik Vector Package -->
+          <div class="mb-5">
+            <h2 class="text-xl font-bold text-[#1E3A8A] mb-2">1. Sandvik Vector Package</h2>
+            ${pkgA ? `
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-950 mb-2">
+                ✅ <strong>Sandvik</strong> loaded: <strong>${pkgA.vector_nodes.length}</strong> vector node(s) |
+                Mode: <strong>${pkgA.strict_vector_only ? "Strict Vector-Only (0 characters of text)" : "Pre-Sanitized Abstracts (Option B)"}</strong> |
+                DP σ=<code>${pkgA.dp_noise_sigma.toFixed(3)}</code> | Raw text: <code>False</code> | Contacts: <code>False</code>
+              </div>
+              <details class="bg-white border border-slate-200 rounded-lg px-3.5 py-2 text-sm">
+                <summary class="cursor-pointer font-semibold text-slate-700">Preview Sandvik safe vector nodes (own document names resolved locally)</summary>
+                <ul class="mt-2 space-y-1 text-xs text-slate-700 list-disc pl-5">
+                  ${pkgA.vector_nodes.map(n => `
+                    <li><code>${escapeHtml(n.node_id)}</code> (${escapeHtml(ownVaultMap[n.node_id] || n.masked_label)}) — TRL ${escapeHtml(n.trl)}</li>
+                  `).join("")}
+                </ul>
+              </details>
+            ` : `
+              <div class="bg-amber-50 border border-amber-300 rounded-lg p-3.5 text-sm text-amber-950">
+                ⏳ Waiting for <strong>Sandvik</strong>'s <code>.vectors.json</code> package. Push it from the <em>Sandvik Gateway</em> tab above or click <strong>⚡ Quick-Load Full Demo</strong>.
+              </div>
+            `}
+          </div>
+
+          <hr class="border-[#065F46]/40 my-5" />
+
+          <!-- Section 2: Search Strategy & Thresholds -->
+          <div class="mb-5">
+            <h2 class="text-xl font-bold text-[#1E3A8A] mb-3">2. Search Strategy & Thresholds</h2>
+            <div class="flex flex-wrap gap-4 mb-3 text-sm">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="hub-strat" ${hub.searchStrategy === "auto" ? "checked" : ""}
+                  onchange="hubSetStrategy('auto')" class="accent-[#065F46]" />
+                <span>Automatic (Compare all vector nodes)</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="hub-strat" ${hub.searchStrategy === "manual" ? "checked" : ""}
+                  onchange="hubSetStrategy('manual')" class="accent-[#065F46]" />
+                <span>Manual (Custom text-based need query)</span>
+              </label>
+            </div>
+
+            ${hub.searchStrategy === "manual" ? `
+              ${!isMode2 ? `
+                <div class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-900 mb-2">
+                  🛡️ <strong>Anti-Inference Rate Limit (Manual Search):</strong> ${remManual} of ${MAX_QUERIES_PER_SESSION} manual queries remaining.
+                </div>
+              ` : ""}
+              <textarea rows="2" placeholder="Describe your technical need (minimum 6 words, e.g., We need a real-time 3D physics simulation engine for autonomous underground fleets...)"
+                oninput="state.hub.manualQuery = this.value"
+                class="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-[#065F46]">${escapeHtml(hub.manualQuery)}</textarea>
+            ` : ""}
+
+            ${!isMode2 ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+                <div class="bg-white border border-slate-200 rounded-lg p-3">
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span>Minimum Concept Similarity</span>
+                    <span class="text-[#065F46]">${(hub.simThreshold * 100).toFixed(0)}%</span>
+                  </div>
+                  <input type="range" min="0" max="1" step="0.05" value="${hub.simThreshold}"
+                    oninput="state.hub.simThreshold = parseFloat(this.value); render();"
+                    class="w-full accent-[#065F46] cursor-pointer" />
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg p-3">
+                  <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span>Minimum Synergy (Needs ↔ Offers)</span>
+                    <span class="text-[#065F46]">${(hub.compThreshold * 100).toFixed(0)}%</span>
+                  </div>
+                  <input type="range" min="0" max="1" step="0.05" value="${hub.compThreshold}"
+                    oninput="state.hub.compThreshold = parseFloat(this.value); render();"
+                    class="w-full accent-[#065F46] cursor-pointer" />
+                </div>
+              </div>
+            ` : `
+              <div class="bg-white border border-slate-200 rounded-lg p-3 mb-3">
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span>Hybrid Confidence Threshold</span>
+                  <span class="text-[#065F46]">${(hub.deepThreshold * 100).toFixed(0)}%</span>
+                </div>
+                <input type="range" min="0" max="1" step="0.05" value="${hub.deepThreshold}"
+                  oninput="state.hub.deepThreshold = parseFloat(this.value); render();"
+                  class="w-full accent-[#065F46] cursor-pointer" />
+              </div>
+            `}
+
+            <button onclick="runHubAnalysis(true)"
+              class="w-full py-3 px-5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+              Execute Analysis (Sandvik ↔ Remedy)
+            </button>
+          </div>
+
+          ${hub.analysisResults ? renderAnalysisResults() : ""}
+        `;
+      }
+
+      return `
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 pb-2 border-b-2 border-[#065F46] mb-1">
+          🛡️ Sandvik — Black Box Collaboration Hub
+        </h1>
+        <p class="text-sm text-slate-600 mb-4">
+          Active session scope: <strong>Sandvik ↔ Remedy</strong> — matches Private Data Gateway vectors and sanitized abstracts without handling raw source documents.
+        </p>
+        <div class="bg-emerald-50 border border-emerald-200 border-l-[5px] border-l-[#065F46] rounded-lg p-3 text-sm text-emerald-950 mb-5">
+          ✅ <strong>Zero-Raw-Data, Vector Integrity & Authenticated Transfer Enforcement:</strong> Rejects raw files, enforces 384-dim finite vector validation, protects sign-in with PBKDF2 + brute-force lockout, and enforces strict Mutual Disclosure Locks.
+        </div>
+        ${content}
+      `;
+    }
+
+    function renderAnalysisResults() {
+      const hub = state.hub;
+      const res = hub.analysisResults;
+      const isMode2 = res.engine === "deep";
+      const isApprover = hub.role === "Deal Approver";
+
+      return `
+        <hr class="border-[#065F46]/40 my-6" />
+        <h2 class="text-xl font-bold text-[#1E3A8A] mb-3">Analysis Results — Cross-Company (Sandvik ↔ Remedy)</h2>
+
+        <!-- Analysis Summary Strip -->
+        <div class="bg-white border border-slate-300 border-l-4 border-l-[#065F46] rounded-lg px-4 py-2.5 text-xs sm:text-sm flex flex-wrap gap-x-5 gap-y-1.5 mb-5">
+          <span><strong>Evaluated:</strong> ${res.sourceCount} × ${res.targetCount} (${res.evaluatedPairs} pairs)</span>
+          <span><strong>Matches:</strong> ${res.matches.length} (${escapeHtml(res.thresholdSummary)})</span>
+          <span><strong>Privacy:</strong> ${escapeHtml(res.privacyLabel)}</span>
+        </div>
+
+        ${res.matches.length === 0 ? `
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-900">
+            No synergies met the selected minimum thresholds. Try lowering the sliders above.
+          </div>
+        ` : `
+          <div class="space-y-6">
+            ${res.matches.map(m => {
+              const isHigh = isMode2 ? m.hybrid_score >= 0.60 : (m.comp_score >= 0.55 || m.c_score >= 0.65);
+              const isUnlocked = Boolean(hub.approvals[m.uid]);
+              const bothAbstracts = Boolean(m.abstract_a && m.abstract_b);
+              const oneAbstract = Boolean(m.abstract_a) !== Boolean(m.abstract_b);
+              const trlNote = interpretTrl(m.trl_a, m.trl_b);
+              const relA = m.node_id_a === "MANUAL_QUERY"
+                ? { real_name: "Manual Search Query", contact: "Query Initiator (Sandvik)" }
+                : hub.releasedContacts[m.node_id_a];
+              const relB = hub.releasedContacts[m.node_id_b];
+              const planMd = hub.actionPlans[m.uid];
+
+              return `
+                <div class="bg-white border border-slate-300 border-l-[6px] ${isHigh ? "border-l-[#065F46]" : "border-l-slate-500"} rounded-xl shadow-sm overflow-hidden">
+                  <div class="p-5 space-y-3">
+                    <div class="text-lg font-bold text-slate-900 pb-2 border-b border-slate-200">
+                      ${escapeHtml(m.label_a)} (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(m.node_id_a)}</code>)
+                      ↔ ${escapeHtml(m.label_b)} (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(m.node_id_b)}</code>)
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700">
+                      <strong>${escapeHtml(m.matchType)}</strong> — ${escapeHtml(m.matchDesc)}
+                    </div>
+
+                    <!-- Score Pills -->
+                    <div class="flex flex-wrap gap-2 text-xs font-semibold">
+                      ${isMode2 ? `
+                        <span class="bg-emerald-50 text-[#065F46] border border-emerald-200 px-2.5 py-1 rounded-full">Hybrid Confidence: ${(m.hybrid_score * 100).toFixed(1)}%</span>
+                        <span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-full">Vector: ${(m.vec_sim * 100).toFixed(1)}%</span>
+                        <span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-full">Cross-Encoder: ${(m.ce_prob * 100).toFixed(1)}%</span>
+                      ` : `
+                        <span class="bg-emerald-50 text-[#065F46] border border-emerald-200 px-2.5 py-1 rounded-full">Concept Similarity: ${(m.c_score * 100).toFixed(1)}%</span>
+                      `}
+                      ${m.a_needs_b > 0 ? `<span class="bg-blue-50 text-[#1E3A8A] border border-blue-200 px-2.5 py-1 rounded-full">Your Need ↔ Partner Offer: ${(m.a_needs_b * 100).toFixed(1)}%</span>` : ""}
+                      ${m.b_needs_a > 0 ? `<span class="bg-blue-50 text-[#1E3A8A] border border-blue-200 px-2.5 py-1 rounded-full">Partner Need ↔ Your Offer: ${(m.b_needs_a * 100).toFixed(1)}%</span>` : ""}
+                      ${m.overlap ? `<span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-full">Timeline Overlap: ${escapeHtml(m.overlap)}</span>` : ""}
+                    </div>
+
+                    <!-- Shared Neutral Themes -->
+                    <div>
+                      <div class="text-xs font-semibold text-slate-600 mb-1">Shared Themes (Computed from Vectors)</div>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${m.themes.map(t => `<span class="bg-green-50 text-green-900 border border-green-200 px-2.5 py-0.5 rounded-md text-xs font-medium">${escapeHtml(t)}</span>`).join("")}
+                      </div>
+                    </div>
+
+                    <!-- Readiness & IPR -->
+                    <div>
+                      <div class="text-xs font-semibold text-slate-600 mb-1">Readiness & IPR</div>
+                      <div class="flex flex-wrap gap-1.5 text-xs">
+                        ${m.trl_a !== "N/A" ? `<span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full">Sandvik: TRL ${escapeHtml(m.trl_a)}</span>` : ""}
+                        <span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full">Remedy: TRL ${escapeHtml(m.trl_b)}</span>
+                        ${m.ipr_a !== "N/A" ? `<span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full">Sandvik IPR: ${escapeHtml(m.ipr_a)}</span>` : ""}
+                        <span class="bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full">Remedy IPR: ${escapeHtml(m.ipr_b)}</span>
+                      </div>
+                      ${trlNote ? `<div class="text-xs text-slate-700 mt-1">${escapeHtml(trlNote)}</div>` : ""}
+                    </div>
+
+                    <!-- Mutual Disclosure Lock Notice -->
+                    <div class="bg-slate-50 border border-dashed border-slate-400 rounded-lg px-3 py-2 text-xs text-slate-600">
+                      🔒 <strong>${isMode2 ? "Progressive Disclosure" : "Mutual Disclosure Lock"}:</strong> Sanitized abstracts and plain-language synergy explanations remain strictly hidden until <strong>both</strong> organizations have exported abstracts and confirmed mutual consent below.
+                    </div>
+
+                    <!-- Collapsible Vector Proof -->
+                    <details class="text-xs">
+                      <summary class="cursor-pointer font-semibold text-slate-600 hover:text-slate-900">🔍 Inspect Mathematical Proof (384-dim Vector)</summary>
+                      <div class="mono-vec bg-slate-50 border border-slate-300 rounded-md px-3 py-2 mt-1.5 text-slate-700 overflow-x-auto">
+                        ${escapeHtml(m.vector_preview)}
+                      </div>
+                    </details>
+                  </div>
+
+                  <!-- Mutual Consent Gatekeeper -->
+                  <div class="bg-slate-50/90 border-t border-slate-200 p-5 space-y-3">
+                    <h4 class="text-sm font-bold text-slate-900">🔐 Mutual Consent Gatekeeper & Next-Steps Action Plan</h4>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      <label class="flex items-center gap-2 ${isApprover ? "cursor-pointer" : "opacity-60 cursor-not-allowed"}">
+                        <input type="checkbox" ${isUnlocked ? "checked" : ""} ${isApprover ? "" : "disabled"}
+                          onchange="hubToggleApproval('${m.uid}', '${m.node_id_a}', '${m.node_id_b}', this.checked)"
+                          class="h-4 w-4 accent-[#065F46]" />
+                        <span class="font-medium">Sandvik Executive Approval</span>
+                      </label>
+                      <label class="flex items-center gap-2 opacity-75 cursor-not-allowed">
+                        <input type="checkbox" checked disabled class="h-4 w-4 accent-[#065F46]" />
+                        <span>Remedy Data-Sharing Approval (Pre-Approved)</span>
+                      </label>
+                    </div>
+
+                    ${!isUnlocked ? `
+                      <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+                        ⏳ <strong>Remedy has already pre-approved data sharing.</strong>
+                        ${isApprover
+                          ? "Check <strong>Sandvik Executive Approval</strong> above to unlock details and generate the Collaboration Action Plan."
+                          : "Switch role to <strong>Deal Approver</strong> in the sidebar to confirm Sandvik Executive Approval."}
+                      </div>
+                    ` : `
+                      ${bothAbstracts ? `
+                        <div class="bg-emerald-50 border border-emerald-200 border-l-4 border-l-[#065F46] rounded-lg p-3.5 text-sm text-slate-800">
+                          <div class="font-bold text-[#065F46] mb-1">🤖 Why This Match Works — Mutual Synergy Summary (qwen2.5:3b)</div>
+                          <p>${escapeHtml(m.whySummary)}</p>
+                        </div>
+                        <details class="bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs space-y-1.5">
+                          <summary class="cursor-pointer font-semibold text-slate-800">📄 View Sanitized Abstracts (Both Parties Approved)</summary>
+                          <div class="pt-2 space-y-2 text-slate-700">
+                            <div><strong>Sandvik (<code>${escapeHtml(m.node_id_a)}</code>):</strong> ${escapeHtml(m.abstract_a)}</div>
+                            <div><strong>Remedy (<code>${escapeHtml(m.node_id_b)}</code>):</strong> ${escapeHtml(m.abstract_b)}</div>
+                          </div>
+                        </details>
+                      ` : oneAbstract ? `
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+                          🔒 <strong>Sanitized Abstracts Remain Hidden:</strong> Both organizations must export sanitized abstracts from their Private Data Gateway before abstracts or AI summaries unlock.
+                        </div>
+                      ` : ""}
+
+                      <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3.5 text-sm text-emerald-950 space-y-1">
+                        <div class="font-bold">🔓 Mutual Data-Sharing Consent Verified!</div>
+                        <div>👤 <strong>Sandvik (${escapeHtml(relA ? relA.real_name : m.label_a)} | <code>${escapeHtml(m.node_id_a)}</code>):</strong> ${escapeHtml(relA ? relA.contact : `Pending Gateway Release (Step 3 of Sandvik Gateway)`)}</div>
+                        <div>👤 <strong>Remedy (${escapeHtml(relB ? relB.real_name : m.label_b)} | <code>${escapeHtml(m.node_id_b)}</code>):</strong> ${escapeHtml(relB ? relB.contact : `Pending Gateway Release (Step 3 of Remedy Gateway)`)}</div>
+                      </div>
+
+                      <div class="pt-1 flex flex-wrap gap-2">
+                        <button onclick="hubGenerateActionPlan('${m.uid}')"
+                          class="flex-1 py-2.5 px-4 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm cursor-pointer shadow-sm">
+                          📋 Generate Collaboration Action Plan
+                        </button>
+                        ${planMd ? `
+                          <button onclick="hubDownloadActionPlan('${m.uid}')"
+                            class="py-2.5 px-4 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white font-semibold text-sm cursor-pointer shadow-sm">
+                            📥 Download (.md)
+                          </button>
+                        ` : ""}
+                      </div>
+
+                      ${planMd ? `
+                        <details open class="bg-white border border-slate-300 rounded-xl p-4 text-sm">
+                          <summary class="cursor-pointer font-bold text-slate-900 mb-2">📋 Preview Generated 90-Day Collaboration Action Plan</summary>
+                          <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-slate-800 leading-relaxed mt-2">${escapeHtml(planMd)}</pre>
+                        </details>
+                      ` : ""}
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `}
+      `;
+    }
+
+    function render() {
+      renderTopTabs();
+      const sidebar = document.getElementById("app-sidebar");
+      const main = document.getElementById("app-main");
+
+      if (state.perspective === "hub") {
+        main.className = "max-w-[960px] mx-auto rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 bg-[#EDF5FD]";
+        sidebar.innerHTML = renderHubSidebar();
+        main.innerHTML = renderHubMain();
+      } else {
+        main.className = "max-w-[960px] mx-auto rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 bg-white";
+        sidebar.innerHTML = renderGatewaySidebar(state.perspective);
+        main.innerHTML = renderGatewayMain(state.perspective);
+      }
+    }
+
+    // Boot application
+    initState();
+    render();
+  </script>
+</body>
+</html>
